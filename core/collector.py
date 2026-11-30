@@ -1,0 +1,298 @@
+"""网络数据获取：网页抓取、列表页批量采集、本地文件批量导入。
+
+采集结果统一带来源标注（URL / 文件名）+ 采集时间戳 + 去重指纹。
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
+from typing import Callable, Iterable
+from urllib.parse import urljoin
+
+import requests
+from bs4 import BeautifulSoup
+
+from config.settings import CRAWL_DELAY, CRAWL_THREADS, CRAWL_TIMEOUT, CRAWL_UA
+
+NEWS_BASE = "https://www.chinanews.com.cn"
+NEWS_LIST = NEWS_BASE + "/scroll-news/news{p}.html"
+
+_TAIL = re.compile(r"【编辑[:：].*?】|责任编辑[:：].*$|\(完\)$")
+
+
+def make_dedup_hash(title: str, text: str) -> str:
+    norm = re.sub(r"\s+", "", text or "")[:2000]
+    return hashlib.md5((f"{title}|{norm}").encode("utf-8")).hexdigest()
+
+
+def build_record(*, source_type: str, source_name: str, source_url: str,
+                 title: str, text: str, channel: str = "") -> dict:
+    return {
+        "dedup_hash": make_dedup_hash(title, text),
+        "source_type": source_type,
+        "source_name": source_name,
+        "source_url": source_url,
+        "crawl_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "channel": channel,
+        "title": (title or "").strip()[:300],
+        "raw_text": (text or "").strip(),
+        "clean_text": "",
+        "token_count": 0,
+        "category": None,
+        "risk_score": 0,
+        "risk_level": None,
+        "hit_words": "",
+        "sentiment": None,
+        "analyzed": 0,
+    }
+
+
+class Collector:
+    """统一采集入口。"""
+
+    def __init__(self, timeout: int = CRAWL_TIMEOUT, delay: float = CRAWL_DELAY,
+                 threads: int = CRAWL_THREADS):
+        self.timeout = timeout
+        self.delay = delay
+        self.threads = threads
+        self.session = requests.Session()
+        self.session.headers.update({
+            "User-Agent": CRAWL_UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "zh-CN,zh;q=0.9",
+            "Referer": NEWS_BASE + "/",
+        })
+
+    # ------------------------------------------------------------ 网页抓取
+    def fetch(self, url: str, retries: int = 3) -> str | None:
+        for attempt in range(retries):
+            try:
+                resp = self.session.get(url, timeout=self.timeout)
+                resp.encoding = resp.apparent_encoding or "utf-8"
+                if resp.status_code == 200:
+                    time.sleep(self.delay)
+                    return resp.text
+            except requests.RequestException:
+                time.sleep(0.5 * (attempt + 1))
+        return None
+
+    @staticmethod
+    def extract_article(html_text: str) -> tuple[str, str]:
+        """返回 (标题, 正文)。"""
+        soup = BeautifulSoup(html_text, "lxml")
+        title = soup.title.get_text(strip=True) if soup.title else ""
+        title = re.sub(r"[-—_]\s*(中国新闻网|中新网).*$", "", title).strip()
+
+        node = (soup.select_one("div.content_desc")
+                or soup.select_one("div.left_zw")
+                or soup.select_one("div#cont_1_1_2")
+                or soup.select_one("article"))
+        if node:
+            body = node.get_text("\n", strip=True)
+        else:
+            paras = [p.get_text(" ", strip=True) for p in soup.find_all("p")]
+            body = "\n".join(p for p in paras if len(p) >= 15)
+        body = _TAIL.sub("", body).strip()
+        return title, body
+
+    def crawl_article(self, url: str) -> dict | None:
+        html_text = self.fetch(url)
+        if not html_text:
+            return None
+        title, body = self.extract_article(html_text)
+        if not body:
+            body = title
+        return build_record(source_type="web", source_name="中国新闻网",
+                            source_url=url, title=title, text=body)
+
+    def crawl_url(self, url: str) -> dict | None:
+        """抓取单个网页并抽取正文。"""
+        return self.crawl_article(url)
+
+    def _parse_news_list(self, page: int) -> list[dict]:
+        html_text = self.fetch(NEWS_LIST.format(p=page))
+        if not html_text:
+            return []
+        soup = BeautifulSoup(html_text, "lxml")
+        items = []
+        for li in soup.select("div.content_list li"):
+            a = li.select_one("div.dd_bt a")
+            if not a or not a.get("href"):
+                continue
+            channel_node = li.select_one("div.dd_lm")
+            channel = channel_node.get_text(strip=True).strip("[]【】 ") if channel_node else ""
+            items.append({
+                "title": a.get_text(strip=True),
+                "url": urljoin(NEWS_BASE, a["href"]),
+                "channel": channel,
+            })
+        return items
+
+    def crawl_news(self, pages: int = 5, limit: int | None = None,
+                   fetch_body: bool = True,
+                   progress: Callable[[int, int, str], None] | None = None) -> list[dict]:
+        """采集中国新闻网滚动新闻，可限制总条数与是否抓正文。"""
+        metas: list[dict] = []
+        for p in range(1, pages + 1):
+            metas.extend(self._parse_news_list(p))
+            if limit and len(metas) >= limit:
+                break
+        if limit:
+            metas = metas[:limit]
+        if progress:
+            progress(0, max(len(metas), 1), f"已解析 {len(metas)} 条新闻链接，开始抓取正文")
+
+        records: list[dict] = []
+        if not fetch_body:
+            for i, m in enumerate(metas, 1):
+                rec = build_record(source_type="web", source_name="中国新闻网",
+                                   source_url=m["url"], title=m["title"],
+                                   text=m["title"], channel=m["channel"])
+                records.append(rec)
+                if progress and i % 20 == 0:
+                    progress(i, len(metas), f"已采集 {i}/{len(metas)} 条")
+            if progress:
+                progress(len(metas), len(metas), "采集完成")
+            return records
+
+        done = 0
+        with ThreadPoolExecutor(max_workers=self.threads) as pool:
+            futures = {pool.submit(self.crawl_article, m["url"]): m for m in metas}
+            for fut in as_completed(futures):
+                meta = futures[fut]
+                done += 1
+                try:
+                    rec = fut.result()
+                except Exception:
+                    rec = None
+                if rec is None:
+                    rec = build_record(source_type="web", source_name="中国新闻网",
+                                       source_url=meta["url"], title=meta["title"],
+                                       text=meta["title"], channel=meta["channel"])
+                if not rec["raw_text"]:
+                    rec["raw_text"] = meta["title"]
+                rec["channel"] = rec.get("channel") or meta["channel"]
+                records.append(rec)
+                if progress and (done % 10 == 0 or done == len(metas)):
+                    progress(done, len(metas), f"已抓取正文 {done}/{len(metas)} 条")
+        return records
+
+    # ------------------------------------------------------------ 文件导入
+    def import_file(self, path: str | Path,
+                    progress: Callable[[int, int, str], None] | None = None) -> list[dict]:
+        """批量导入 txt / csv / json / jsonl。"""
+        p = Path(path)
+        suffix = p.suffix.lower()
+        if suffix == ".csv":
+            rows = self._read_csv(p)
+        elif suffix in (".json",):
+            rows = self._read_json(p)
+        elif suffix in (".jsonl", ".ndjson"):
+            rows = self._read_jsonl(p)
+        else:
+            rows = self._read_txt(p)
+
+        records = []
+        for r in rows:
+            title = (r.get("title") or "").strip()
+            text = (r.get("text") or "").strip()
+            if not text and not title:
+                continue
+            records.append(build_record(
+                source_type="file",
+                source_name=p.name,
+                source_url=p.resolve().as_uri(),
+                title=title or text[:40],
+                text=text or title,
+                channel=(r.get("channel") or "本地文件").strip(),
+            ))
+        if progress:
+            progress(len(records), len(records), f"从 {p.name} 导入 {len(records)} 条")
+        return records
+
+    @staticmethod
+    def _read_text_any(p: Path) -> str:
+        raw = p.read_bytes()
+        for enc in ("utf-8-sig", "utf-8", "gb18030", "gbk"):
+            try:
+                return raw.decode(enc)
+            except UnicodeDecodeError:
+                continue
+        return raw.decode("utf-8", errors="ignore")
+
+    def _read_csv(self, p: Path) -> list[dict]:
+        text = self._read_text_any(p)
+        reader = csv.DictReader(text.splitlines())
+        if not reader.fieldnames:
+            return []
+        fields = [f.strip() for f in reader.fieldnames]
+        def pick(cands: Iterable[str]) -> str | None:
+            for c in cands:
+                for f in fields:
+                    if f.lower() == c.lower():
+                        return f
+            return None
+        text_col = pick(["text", "content", "正文", "内容", "body"])
+        title_col = pick(["title", "标题", "name"])
+        chan_col = pick(["channel", "频道", "类别", "category"])
+        rows = []
+        for row in reader:
+            if text_col:
+                body = row.get(text_col, "")
+            else:
+                body = max(row.values(), key=lambda v: len(v or ""))
+            rows.append({
+                "title": row.get(title_col, "") if title_col else "",
+                "text": body,
+                "channel": row.get(chan_col, "") if chan_col else "",
+            })
+        return rows
+
+    def _read_json(self, p: Path) -> list[dict]:
+        data = json.loads(self._read_text_any(p))
+        if isinstance(data, dict):
+            data = data.get("records") or data.get("data") or [data]
+        out = []
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            out.append({
+                "title": str(item.get("title") or item.get("标题") or ""),
+                "text": str(item.get("text") or item.get("content")
+                            or item.get("内容") or item.get("正文") or ""),
+                "channel": str(item.get("channel") or item.get("频道") or ""),
+            })
+        return out
+
+    def _read_jsonl(self, p: Path) -> list[dict]:
+        out = []
+        for line in self._read_text_any(p).splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            out.append({
+                "title": str(item.get("title") or ""),
+                "text": str(item.get("text") or item.get("content") or ""),
+                "channel": str(item.get("channel") or ""),
+            })
+        return out
+
+    def _read_txt(self, p: Path) -> list[dict]:
+        text = self._read_text_any(p)
+        chunks = [c.strip() for c in re.split(r"\n\s*\n", text) if c.strip()]
+        if len(chunks) <= 1:
+            lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            if len(lines) > 3:
+                chunks = lines
+        return [{"title": c[:40], "text": c} for c in chunks]
