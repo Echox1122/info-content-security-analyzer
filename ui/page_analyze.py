@@ -252,18 +252,29 @@ class AnalyzePage(QWidget):
 
     # ------------------------------------------------------------ 导出
     def _export_csv(self) -> None:
+        from ui.export_range_dialog import choose_export_rows
+
+        rows = self.ctx.db.query(limit=100000)
+        selected = choose_export_rows(rows, self, "导出 CSV · 范围选择")
+        if selected is None:
+            return
         default = str(OUTPUT_DIR / f"分析结果_{time.strftime('%Y%m%d_%H%M%S')}.csv")
         path, _ = QFileDialog.getSaveFileName(self, "导出 CSV", default,
                                               "CSV 文件 (*.csv)")
         if not path:
             return
-        n = self.ctx.db.export_csv(path)
+        n = self.ctx.db.export_csv_rows(selected, path)
         QMessageBox.information(self, "导出完成", f"已导出 {n} 条记录到：\n{path}")
 
     def _export_excel(self) -> None:
         """导出中文表头的 Excel 浏览版（观感优化，数据与 CSV 一致）。"""
         from core.exporter import export_excel
+        from ui.export_range_dialog import choose_export_rows
 
+        rows = self.ctx.db.query(limit=100000)
+        selected = choose_export_rows(rows, self, "导出 Excel · 范围选择")
+        if selected is None:
+            return
         default = str(OUTPUT_DIR / f"分析结果_{time.strftime('%Y%m%d_%H%M%S')}.xlsx")
         path, sel = QFileDialog.getSaveFileName(
             self, "导出 Excel", default, "Excel 工作簿 (*.xlsx)")
@@ -271,8 +282,7 @@ class AnalyzePage(QWidget):
             return
         if not path.lower().endswith(".xlsx"):
             path += ".xlsx"
-        rows = self.ctx.db.query(limit=100000)
-        n = export_excel(rows, path)
+        n = export_excel(selected, path)
         QMessageBox.information(
             self, "导出完成",
             f"已导出 {n} 条记录（中文表头）到：\n{path}\n\n"

@@ -298,9 +298,14 @@ class DatabasePage(QWidget):
         self._rows = rows
 
     def _export(self, as_excel: bool) -> None:
+        from ui.export_range_dialog import choose_export_rows
+
         rows = getattr(self, "_rows", [])
         if not rows:
             QMessageBox.information(self, "提示", "当前查询结果为空。")
+            return
+        selected = choose_export_rows(rows, self, "导出查询结果 · 范围选择")
+        if selected is None:
             return
         stamp = time.strftime("%Y%m%d_%H%M%S")
         if as_excel:
@@ -313,12 +318,12 @@ class DatabasePage(QWidget):
                 return
             if not path.lower().endswith(".xlsx"):
                 path += ".xlsx"
-            n = export_excel(rows, path)
+            n = export_excel(selected, path)
             QMessageBox.information(self, "导出完成", f"已导出 {n} 条（中文表头）到：\n{path}")
         else:
             default = str(OUTPUT_DIR / f"查询结果_{stamp}.csv")
             path, _ = QFileDialog.getSaveFileName(self, "导出 CSV", default, "CSV 文件 (*.csv)")
             if not path:
                 return
-            n = self.ctx.db.export_csv_rows(rows, path)
+            n = self.ctx.db.export_csv_rows(selected, path)
             QMessageBox.information(self, "导出完成", f"已导出 {n} 条到：\n{path}")
