@@ -53,6 +53,11 @@ class AnalyzePage(QWidget):
         self.btn_csv.clicked.connect(self._export_csv)
         bar.addWidget(self.btn_csv)
 
+        self.btn_excel = QPushButton("导出 Excel")
+        self.btn_excel.setObjectName("Primary")
+        self.btn_excel.clicked.connect(self._export_excel)
+        bar.addWidget(self.btn_excel)
+
         self.btn_img = QPushButton("导出图表")
         self.btn_img.clicked.connect(self._export_images)
         bar.addWidget(self.btn_img)
@@ -254,6 +259,24 @@ class AnalyzePage(QWidget):
             return
         n = self.ctx.db.export_csv(path)
         QMessageBox.information(self, "导出完成", f"已导出 {n} 条记录到：\n{path}")
+
+    def _export_excel(self) -> None:
+        """导出中文表头的 Excel 浏览版（观感优化，数据与 CSV 一致）。"""
+        from core.exporter import export_excel
+
+        default = str(OUTPUT_DIR / f"分析结果_{time.strftime('%Y%m%d_%H%M%S')}.xlsx")
+        path, sel = QFileDialog.getSaveFileName(
+            self, "导出 Excel", default, "Excel 工作簿 (*.xlsx)")
+        if not path:
+            return
+        if not path.lower().endswith(".xlsx"):
+            path += ".xlsx"
+        rows = self.ctx.db.query(limit=100000)
+        n = export_excel(rows, path)
+        QMessageBox.information(
+            self, "导出完成",
+            f"已导出 {n} 条记录（中文表头）到：\n{path}\n\n"
+            "规范 CSV 请用「导出 CSV」。")
 
     def _export_images(self) -> None:
         target = OUTPUT_DIR / "charts"

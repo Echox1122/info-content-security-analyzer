@@ -114,8 +114,12 @@ class DatabasePage(QWidget):
         b_query.setObjectName("Primary")
         b_query.clicked.connect(self._query)
         row.addWidget(b_query)
-        b_export = QPushButton("导出查询结果")
-        b_export.clicked.connect(self._export)
+        b_export_xlsx = QPushButton("导出 Excel")
+        b_export_xlsx.setObjectName("Primary")
+        b_export_xlsx.clicked.connect(lambda: self._export(True))
+        row.addWidget(b_export_xlsx)
+        b_export = QPushButton("导出 CSV")
+        b_export.clicked.connect(lambda: self._export(False))
         row.addWidget(b_export)
         ql.addLayout(row)
 
@@ -293,14 +297,28 @@ class DatabasePage(QWidget):
         self.result_hint.setText(f"共 {len(rows)} 条（最多显示 1000 条）")
         self._rows = rows
 
-    def _export(self) -> None:
+    def _export(self, as_excel: bool) -> None:
         rows = getattr(self, "_rows", [])
         if not rows:
             QMessageBox.information(self, "提示", "当前查询结果为空。")
             return
-        default = str(OUTPUT_DIR / f"查询结果_{time.strftime('%Y%m%d_%H%M%S')}.csv")
-        path, _ = QFileDialog.getSaveFileName(self, "导出 CSV", default, "CSV 文件 (*.csv)")
-        if not path:
-            return
-        n = self.ctx.db.export_csv_rows(rows, path)
-        QMessageBox.information(self, "导出完成", f"已导出 {n} 条到：\n{path}")
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        if as_excel:
+            from core.exporter import export_excel
+
+            default = str(OUTPUT_DIR / f"查询结果_{stamp}.xlsx")
+            path, _ = QFileDialog.getSaveFileName(
+                self, "导出 Excel", default, "Excel 工作簿 (*.xlsx)")
+            if not path:
+                return
+            if not path.lower().endswith(".xlsx"):
+                path += ".xlsx"
+            n = export_excel(rows, path)
+            QMessageBox.information(self, "导出完成", f"已导出 {n} 条（中文表头）到：\n{path}")
+        else:
+            default = str(OUTPUT_DIR / f"查询结果_{stamp}.csv")
+            path, _ = QFileDialog.getSaveFileName(self, "导出 CSV", default, "CSV 文件 (*.csv)")
+            if not path:
+                return
+            n = self.ctx.db.export_csv_rows(rows, path)
+            QMessageBox.information(self, "导出完成", f"已导出 {n} 条到：\n{path}")
