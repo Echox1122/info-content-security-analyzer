@@ -86,7 +86,8 @@ class Collector:
                         continue
                     sample = decoded[:5000]
                     cjk = sum(1 for c in sample if "\u4e00" <= c <= "\u9fff")
-                    noise = sum(1 for c in sample if "\u00c0" <= c <= "\u024f")
+                    noise = sum(1 for c in sample if "\u00c0" <= c <= "\u024f"
+                                or "\u1e00" <= c <= "\u1eff")
                     score = cjk - noise * 10
                     if score > best_score:
                         best_text, best_score = decoded, score
@@ -105,10 +106,18 @@ class Collector:
 
     @staticmethod
     def _latin_garbage_ratio(text: str) -> float:
-        """统计文本中 latin 扩展区字符占比，用于识别乱码。"""
+        """统计 latin 扩展区字符占比，用于识别二次编码乱码。
+
+        覆盖 U+00C0–024F 与 U+1E00–1EFF 两段：后者包含 Ṡ ẃ Ḋ ẁ 等字符，
+        中国新闻网视频页的二次编码乱码常落在此段，早期只查前一段会漏检。
+        """
         if not text:
             return 0.0
-        garbage = sum(1 for c in text[:5000] if "\u00c0" <= c <= "\u024f")
+        sample = text[:5000]
+        garbage = sum(
+            1 for c in sample
+            if "\u00c0" <= c <= "\u024f" or "\u1e00" <= c <= "\u1eff"
+        )
         return garbage / min(len(text), 5000)
 
     @staticmethod

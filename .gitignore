@@ -6,6 +6,7 @@ venv/
 
 # 运行期生成
 data/*.db
+data/*.db.bak_*
 data/db_config.json
 output/*.png
 output/*.csv
