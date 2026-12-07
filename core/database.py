@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS records (
     risk_level    TEXT,
     hit_words     TEXT,
     sentiment     REAL,
+    reasons       TEXT,
+    regex_hits    TEXT,
+    explain       TEXT,
     analyzed      INTEGER DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_records_level    ON records(risk_level);
@@ -51,6 +54,9 @@ CREATE TABLE IF NOT EXISTS records (
     risk_level    VARCHAR(10),
     hit_words     VARCHAR(500),
     sentiment     DOUBLE,
+    reasons       TEXT,
+    regex_hits    VARCHAR(500),
+    explain       VARCHAR(300),
     analyzed      INT DEFAULT 0,
     INDEX idx_records_level (risk_level),
     INDEX idx_records_category (category)
@@ -60,7 +66,15 @@ CREATE TABLE IF NOT EXISTS records (
 COLUMNS = [
     "dedup_hash", "source_type", "source_name", "source_url", "crawl_time",
     "channel", "title", "raw_text", "clean_text", "token_count", "category",
-    "risk_score", "risk_level", "hit_words", "sentiment", "analyzed",
+    "risk_score", "risk_level", "hit_words", "sentiment", "reasons",
+    "regex_hits", "explain", "analyzed",
+]
+
+# 新增字段的迁移定义：(列名, 类型)
+MIGRATIONS = [
+    ("reasons", "TEXT"),
+    ("regex_hits", "TEXT"),
+    ("explain", "TEXT"),
 ]
 
 EXPORT_COLUMNS = COLUMNS
@@ -133,16 +147,34 @@ class Database:
         return self.describe()
 
     def init_schema(self) -> None:
+        """建表并对旧库补齐新增列（幂等，可重复调用）。"""
         conn = self.connect()
         try:
             script = SCHEMA_SQLITE if self.is_sqlite else SCHEMA_MYSQL
             if self.is_sqlite:
                 conn.executescript(script)
+                # 兼容旧库：CREATE TABLE IF NOT EXISTS 不会补列，需逐列检查
+                existing = {r[1] for r in conn.execute("PRAGMA table_info(records)")}
+                for name, coltype in MIGRATIONS:
+                    if name not in existing:
+                        conn.execute(f"ALTER TABLE records ADD COLUMN {name} {coltype}")
+                for stmt in [
+                    "CREATE INDEX IF NOT EXISTS idx_records_level ON records(risk_level)",
+                    "CREATE INDEX IF NOT EXISTS idx_records_category ON records(category)",
+                    "CREATE INDEX IF NOT EXISTS idx_records_channel ON records(channel)",
+                    "CREATE INDEX IF NOT EXISTS idx_records_time ON records(crawl_time)",
+                ]:
+                    conn.execute(stmt)
                 conn.commit()
             else:
                 with conn.cursor() as cur:
                     for stmt in [s.strip() for s in script.split(";") if s.strip()]:
                         cur.execute(stmt)
+                    cur.execute("SHOW COLUMNS FROM records")
+                    existing = {row["Field"] for row in cur.fetchall()}
+                    for name, coltype in MIGRATIONS:
+                        if name not in existing:
+                            cur.execute(f"ALTER TABLE records ADD COLUMN {name} {coltype}")
         finally:
             conn.close()
 
@@ -178,7 +210,8 @@ class Database:
 
     def update_analysis(self, record_id: int, payload: dict) -> None:
         fields = ["clean_text", "token_count", "category", "risk_score",
-                  "risk_level", "hit_words", "sentiment", "analyzed"]
+                  "risk_level", "hit_words", "sentiment", "reasons",
+                  "regex_hits", "explain", "analyzed"]
         ph = self._placeholder()
         sql = (f"UPDATE records SET {', '.join(f'{f}={ph}' for f in fields)} "
                f"WHERE id={ph}")

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 
 # 风险等级阈值
@@ -17,6 +18,36 @@ LEVEL_ORDER = ["高", "中", "低", "无"]
 # 原始权重分的满分基准：单条记录原始分达到 30 即视为满分 100，
 # 这样单类 3 个敏感词或"身份证+银行卡"组合能落到高危区间。
 RAW_FULL_SCORE = 30
+
+# 报道/执法语境标记：出现这些词时，违规词多为客观报道而非宣扬招揽，不计分。
+# 这是针对"警方破获网络赌博案"这类误判的显式处理，可在说明书中解释。
+REPORT_CONTEXT = re.compile(
+    r"警方|公安|抓获|破获|查处|打击|侦破|宣判|判刑|检察院|法院|通报|依法|嫌疑人|案件|"
+    r"执法|整治|专项行动| reminder"
+)
+
+# 常见谐音/变体归一化表。规则法对谐音无效，这里做一层零依赖的字符串替换，
+# 把高频变体映射回标准词，再交给词库匹配。可继续扩充，不影响词库结构。
+VARIANT_MAP = {
+    "薇信": "微信", "威信": "微信", "wx": "微信", "v信": "微信",
+    "赌博": "赌博", "堵博": "赌博", "睹博": "赌博",
+    "诈骗": "诈骗", "炸骗": "诈骗",
+    "刷单": "刷单", "刷 단": "刷单",
+    "身份证": "身份证", "身分证": "身份证",
+    "银行卡": "银行卡", "银行咔": "银行卡",
+    "免费": "免费", "免废": "免费",
+    "代理": "代理", "代 理": "代理",
+}
+
+
+def normalize_variants(text: str) -> str:
+    """全角转半角 + 高频谐音替换 + 去除词内空格，返回归一化文本。"""
+    text = unicodedata.normalize("NFKC", text or "")
+    for variant, standard in VARIANT_MAP.items():
+        text = text.replace(variant, standard)
+    # 去掉中文之间的单个空格，破解"代 理""刷 单"这类拆字
+    text = re.sub(r"(?<=[\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])", "", text)
+    return text
 
 # 正则规则：名称 -> (模式, 单项分值, 单条记录最多计几次)
 REGEX_RULES = {
@@ -61,14 +92,22 @@ class Analyzer:
 
     # ------------------------------------------------------------ 主流程
     def analyze(self, text: str, title: str = "") -> dict:
-        content = f"{title}\n{text}" if title else (text or "")
-        content = content[:4000]
+        raw_content = f"{title}\n{text}" if title else (text or "")
+        content = normalize_variants(raw_content[:4000])
 
         contributions: dict[str, int] = {}
         hit_words: list[str] = []
         reasons: list[str] = []
+        if content != raw_content[:4000]:
+            reasons.append("已做变体归一化（全角转半角 / 谐音替换 / 去词内空格）后再匹配")
+
+        is_report = bool(REPORT_CONTEXT.search(content))
+        if is_report:
+            reasons.append("检测到执法/报道语境，违规词按客观报道处理，不计入风险分")
 
         for name, item in self.lexicon.items():
+            if is_report:
+                break
             hits = [w for w in item["words"] if w and w in content]
             if not hits:
                 continue
@@ -84,6 +123,8 @@ class Analyzer:
         regex_score = 0
         regex_hits: list[str] = []
         for name, (pattern, weight, cap) in REGEX_RULES.items():
+            if is_report:
+                break
             found = pattern.findall(content)
             if not found:
                 continue

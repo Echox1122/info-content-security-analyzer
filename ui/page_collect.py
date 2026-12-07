@@ -50,6 +50,22 @@ class CollectPage(QWidget):
         self.stack.addWidget(self._build_file_options())
         grid.addWidget(self.stack, 1, 0, 1, 3)
 
+        source_card = QFrame()
+        source_card.setObjectName("Card")
+        source_layout = QVBoxLayout(source_card)
+        source_layout.setContentsMargins(14, 10, 14, 10)
+        source_layout.setSpacing(4)
+        source_title = QLabel("数据来源说明")
+        source_title.setObjectName("SectionTitle")
+        source_layout.addWidget(source_title)
+        self.source_info = QLabel()
+        self.source_info.setObjectName("Hint")
+        self.source_info.setWordWrap(True)
+        self.source_info.setTextFormat(Qt.RichText)
+        source_layout.addWidget(self.source_info)
+        grid.addWidget(source_card, 2, 0, 1, 3)
+        self._update_source_info()
+
         self.btn_start = QPushButton("开始采集")
         self.btn_start.setObjectName("Primary")
         self.btn_start.clicked.connect(self._start)
@@ -64,7 +80,7 @@ class CollectPage(QWidget):
         action.addWidget(self.btn_start)
         action.addWidget(self.progress, 1)
         action.addWidget(self.status)
-        grid.addLayout(action, 2, 0, 1, 3)
+        grid.addLayout(action, 3, 0, 1, 3)
 
         root.addWidget(config_card)
 
@@ -116,6 +132,7 @@ class CollectPage(QWidget):
         lay.addWidget(QLabel("网页链接"))
         self.url = QLineEdit()
         self.url.setPlaceholderText("https://www.chinanews.com.cn/…")
+        self.url.textChanged.connect(self._update_source_info)
         lay.addWidget(self.url, 1)
         return box
 
@@ -127,6 +144,7 @@ class CollectPage(QWidget):
         lay.addWidget(QLabel("文件路径"))
         self.file_path = QLineEdit()
         self.file_path.setPlaceholderText("选择 .txt / .csv / .json / .jsonl 文件")
+        self.file_path.textChanged.connect(self._update_source_info)
         lay.addWidget(self.file_path, 1)
         btn = QPushButton("浏览…")
         btn.clicked.connect(self._browse)
@@ -142,8 +160,42 @@ class CollectPage(QWidget):
 
     def _switch_mode(self, index: int) -> None:
         self.stack.setCurrentIndex(index)
+        self._update_source_info()
         self.log.log(["切换到：滚动新闻批量抓取", "切换到：单个网页抓取",
                       "切换到：本地文件导入"][index])
+
+    def _update_source_info(self) -> None:
+        """按当前采集方式显示来源 URL / 文件名、标注字段与去重依据。"""
+        common = ("每条记录自动标注 source_url（来源地址）、crawl_time（时间戳），"
+                  "并按 标题+正文前2000字 生成 MD5 指纹去重，重复内容不入库。")
+        index = self.mode.currentIndex()
+        if index == 0:
+            text = (
+                "<b>来源站点：</b>中国新闻网 · 滚动新闻（公开网页）<br>"
+                "<b>入口地址：</b>https://www.chinanews.com.cn/scroll-news/news1.html "
+                "（按页数递增 page2、page3…）<br>"
+                "<b>合法性：</b>仅抓取公开列表页与正文，6 线程并发、每次请求间隔 50ms、"
+                "失败重试 3 次；不采集登录态内容、不规避访问控制，仅用于课程演示。<br>"
+                f"<b>标注与去重：</b>{common}"
+            )
+        elif index == 1:
+            url = self.url.text().strip() or "（尚未填写）"
+            text = (
+                f"<b>来源 URL：</b>{url}<br>"
+                "<b>合法性：</b>由使用者自行确认目标网页为公开可访问内容，"
+                "遵守站点 robots 与服务条款；本系统不绕过任何登录或访问控制。<br>"
+                f"<b>标注与去重：</b>{common}"
+            )
+        else:
+            path = self.file_path.text().strip() or "（尚未选择文件）"
+            text = (
+                f"<b>来源文件：</b>{path}<br>"
+                "<b>格式：</b>txt / csv / json / jsonl，按空行或表头切分为多条记录；"
+                "编码自动识别（utf-8 / gb18030 / gbk）。<br>"
+                "<b>标注与去重：</b>来源字段记录文件名与绝对路径（file://），"
+                "时间戳与 MD5 指纹规则同上。"
+            )
+        self.source_info.setText(text)
 
     # ------------------------------------------------------------ 执行采集
     def _start(self) -> None:
@@ -161,6 +213,10 @@ class CollectPage(QWidget):
         self.progress.setValue(0)
         self.status.setText("采集中…")
         self.log.log(f"开始{self.mode.currentText()}")
+        source = ["中国新闻网滚动新闻（公开网页）",
+                  f"网页 {self.url.text().strip()}",
+                  f"本地文件 {Path(self.file_path.text().strip()).name}"][mode]
+        self.log.log(f"采集来源：{source}")
 
         self.worker = Worker(self._job, mode)
         self.worker.progress.connect(self._on_progress)

@@ -41,6 +41,9 @@ def enrich(records: list[dict], pre: Preprocessor, ana: Analyzer) -> list[dict]:
             "risk_level": result["risk_level"],
             "hit_words": result["hit_words"],
             "sentiment": result["sentiment"],
+            "reasons": "；".join(result["reasons"]),
+            "regex_hits": result["regex_hits"],
+            "explain": result["explain"],
             "analyzed": 1,
         })
         if i % 50 == 0 or i == total:

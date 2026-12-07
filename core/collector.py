@@ -75,6 +75,26 @@ class Collector:
         for attempt in range(retries):
             try:
                 resp = self.session.get(url, timeout=self.timeout)
+                # apparent_encoding 对部分中文页会误判（latin-1 / cp1252），
+                # 导致 "åäº¬" 这类乱码入库。改为直接用原始字节逐一尝试，
+                # 按「中文字符多、latin 噪声少」打分，选最优解码，不信任猜测值。
+                best_text, best_score = "", -1.0
+                for enc in ("utf-8", "gb18030", "gbk"):
+                    try:
+                        decoded = resp.content.decode(enc)
+                    except (UnicodeDecodeError, LookupError):
+                        continue
+                    sample = decoded[:5000]
+                    cjk = sum(1 for c in sample if "\u4e00" <= c <= "\u9fff")
+                    noise = sum(1 for c in sample if "\u00c0" <= c <= "\u024f")
+                    score = cjk - noise * 10
+                    if score > best_score:
+                        best_text, best_score = decoded, score
+                if best_score >= 0:
+                    resp.encoding = "utf-8"  # 下面直接返回 best_text
+                    if resp.status_code == 200:
+                        time.sleep(self.delay)
+                        return best_text
                 resp.encoding = resp.apparent_encoding or "utf-8"
                 if resp.status_code == 200:
                     time.sleep(self.delay)
@@ -82,6 +102,14 @@ class Collector:
             except requests.RequestException:
                 time.sleep(0.5 * (attempt + 1))
         return None
+
+    @staticmethod
+    def _latin_garbage_ratio(text: str) -> float:
+        """统计文本中 latin 扩展区字符占比，用于识别乱码。"""
+        if not text:
+            return 0.0
+        garbage = sum(1 for c in text[:5000] if "\u00c0" <= c <= "\u024f")
+        return garbage / min(len(text), 5000)
 
     @staticmethod
     def extract_article(html_text: str) -> tuple[str, str]:
@@ -109,6 +137,9 @@ class Collector:
         title, body = self.extract_article(html_text)
         if not body:
             body = title
+        # 二次编码等无法修复的乱码直接丢弃，避免脏数据入库污染分析与展示
+        if self._latin_garbage_ratio(title) > 0.05 or self._latin_garbage_ratio(body) > 0.05:
+            return None
         return build_record(source_type="web", source_name="中国新闻网",
                             source_url=url, title=title, text=body)
 
@@ -173,9 +204,9 @@ class Collector:
                 except Exception:
                     rec = None
                 if rec is None:
-                    rec = build_record(source_type="web", source_name="中国新闻网",
-                                       source_url=meta["url"], title=meta["title"],
-                                       text=meta["title"], channel=meta["channel"])
+                    # 正文抓取失败或乱码丢弃：跳过。列表页标题同源也可能乱码，
+                    # 不应作为兜底数据入库。
+                    continue
                 if not rec["raw_text"]:
                     rec["raw_text"] = meta["title"]
                 rec["channel"] = rec.get("channel") or meta["channel"]

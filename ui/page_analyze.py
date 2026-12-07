@@ -153,16 +153,17 @@ class AnalyzePage(QWidget):
         if not rec.get("analyzed"):
             self.reason.setPlainText("该记录尚未分析，请点击“运行分析”。")
             return
-        result = self.ctx.analyzer.analyze(
-            rec.get("clean_text") or rec.get("raw_text") or "", rec.get("title") or "")
-        sentiment = result["sentiment"]
+        # 从库读取落库时的原始判定依据，避免词库改动后历史记录显示漂移
+        reasons = rec.get("reasons") or ""
+        sentiment = rec.get("sentiment")
         sentiment_text = f"{sentiment:.2f}" if sentiment is not None else "不可用"
         lines = [
             f"标题：{rec.get('title') or '-'}",
-            f"来源：{rec.get('source_name') or '-'} ｜ 判定：{result['category']} ｜ "
-            f"风险分 {result['risk_score']} ｜ 等级 {result['risk_level']} ｜ "
+            f"来源：{rec.get('source_name') or '-'} ｜ 判定：{rec.get('category') or '-'} ｜ "
+            f"风险分 {rec.get('risk_score')} ｜ 等级 {rec.get('risk_level')} ｜ "
             f"情感(正面概率) {sentiment_text}",
-            "命中依据：" + "；".join(result["reasons"]),
+            "命中依据：" + (reasons or "（该记录由旧版本生成，未保存判定依据）"),
+            f"正则特征：{rec.get('regex_hits') or '无'}",
         ]
         self.reason.setPlainText("\n".join(lines))
 
@@ -195,6 +196,9 @@ class AnalyzePage(QWidget):
                 "risk_level": result["risk_level"],
                 "hit_words": result["hit_words"],
                 "sentiment": result["sentiment"],
+                "reasons": "；".join(result["reasons"]),
+                "regex_hits": result["regex_hits"],
+                "explain": result["explain"],
                 "analyzed": 1,
             })
             if i % 10 == 0 or i == total:
