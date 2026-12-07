@@ -26,6 +26,10 @@ class AnalyzePage(QWidget):
         self.worker: Worker | None = None
         self._rows: list[dict] = []
         self._charts: dict[str, ChartBox] = {}
+        # 图表懒加载：仅在首次激活或数据变化后重绘，避免切页卡顿
+        # _drawn 记录当前数据下已绘制的图；数据变化时清空，表示全部待重画
+        self._chart_keys = list(CHARTS.keys())
+        self._drawn: set[str] = set()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(28, 24, 28, 24)
@@ -91,6 +95,8 @@ class AnalyzePage(QWidget):
             box = ChartBox()
             self._charts[key] = box
             self.tabs.addTab(box, name)
+        # 切到某个图表标签时才绘制该图（首次/数据变化后）
+        self.tabs.currentChanged.connect(self._on_tab_changed)
         cl.addWidget(self.tabs)
         splitter.addWidget(chart_card)
         splitter.setSizes([520, 520])
@@ -132,15 +138,34 @@ class AnalyzePage(QWidget):
         ], badge_key="risk_level")
         self.btn_run.setText(f"运行分析（待处理 {pending} 条）")
         self.btn_run.setEnabled(pending > 0)
-        self._draw_charts()
+        # 数据已变：清空绘制记录（全部待重画），但只重绘当前可见的那张，
+        # 其余延迟到用户切到该标签时再画，避免每次切页都渲染词云等高开销图。
+        self._drawn.clear()
+        self._ensure_chart(self.tabs.currentIndex())
+
+    def _on_tab_changed(self, index: int) -> None:
+        """切换图表标签时按需绘制，避免一次性渲染全部（尤其词云）。"""
+        self._ensure_chart(index)
+
+    def _ensure_chart(self, index: int) -> None:
+        """确保第 index 个图表已按当前数据绘制（已绘制且数据未变则跳过）。"""
+        if index < 0 or index >= len(self._chart_keys):
+            return
+        key = self._chart_keys[index]
+        if key in self._drawn:
+            return
+        analyzed = [r for r in self._rows if r.get("analyzed")]
+        try:
+            self._charts[key].set_figure(CHARTS[key][1](analyzed))
+            self._drawn.add(key)
+        except Exception as exc:  # noqa: BLE001
+            print(f"chart {key} failed: {exc}")
 
     def _draw_charts(self) -> None:
-        analyzed = [r for r in self._rows if r.get("analyzed")]
-        for key, (_, fn) in CHARTS.items():
-            try:
-                self._charts[key].set_figure(fn(analyzed))
-            except Exception as exc:  # noqa: BLE001
-                print(f"chart {key} failed: {exc}")
+        """兼容旧调用：强制重绘全部图表（导出图片等场景）。"""
+        self._drawn.clear()
+        for i in range(len(self._chart_keys)):
+            self._ensure_chart(i)
 
     def _show_reason(self) -> None:
         rows = self.table.selectionModel().selectedRows()

@@ -113,20 +113,37 @@ def _stopwords() -> set[str]:
     return _STOPWORDS
 
 
+# 分词是全链路最贵的一步（834 条约 2s），高频词与词云共用同一份词频，
+# 并按数据指纹缓存，避免每次切页/重绘都重复分词。
+_WORDFREQ_CACHE: dict[tuple, Counter] = {}
+
+
+def _rows_fingerprint(rows: list[dict]) -> tuple:
+    """轻量指纹：记录数 + 每条 id 与文本长度，数据不变即可复用词频。"""
+    return (len(rows), tuple((r.get("id"), len(r.get("clean_text") or "")) for r in rows))
+
+
 def word_freq(rows: list[dict], top: int = 60) -> Counter:
     import jieba
 
-    stop = _stopwords()
-    counter: Counter = Counter()
-    for r in rows:
-        text = r.get("clean_text") or ""
-        if not text:
-            continue
-        for w in jieba.lcut(text):
-            if len(w) < 2 or w.isdigit() or w in stop:
+    fp = _rows_fingerprint(rows)
+    cached = _WORDFREQ_CACHE.get(fp)
+    if cached is None:
+        stop = _stopwords()
+        counter: Counter = Counter()
+        for r in rows:
+            text = r.get("clean_text") or ""
+            if not text:
                 continue
-            counter[w] += 1
-    return Counter(dict(counter.most_common(top)))
+            for w in jieba.lcut(text):
+                if len(w) < 2 or w.isdigit() or w in stop:
+                    continue
+                counter[w] += 1
+        cached = counter
+        # 只保留最近一份，避免旧数据长期占用内存
+        _WORDFREQ_CACHE.clear()
+        _WORDFREQ_CACHE[fp] = cached
+    return Counter(dict(cached.most_common(top)))
 
 
 def fig_top_words(rows: list[dict], top: int = 12) -> Figure:
