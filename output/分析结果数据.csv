@@ -1,4 +1,4 @@
-﻿id,dedup_hash,source_type,source_name,source_url,crawl_time,channel,title,raw_text,clean_text,token_count,category,risk_score,risk_level,hit_words,sentiment,reasons,regex_hits,explain,analyzed
+﻿编号,去重指纹,来源类型,来源名称,来源地址,采集时间,频道,标题,原始正文,清洗正文,有效词数,内容类别,风险分,风险等级,命中词,情感(正面概率),判定依据,正则特征,判定结论,已分析
 1,69f234d3b0ae25ed8864a1258519d147,web,中国新闻网,https://www.chinanews.com.cn/cj/2026/11-30/10739848.shtml,2026-11-30 09:30:24,财经,23只ETF集中获批 权益类产品供给提速,"近日，23只ETF产品集中获批，包括10只科创创业半导体ETF、7只沪深港算力ETF和6只中证航运ETF。
 记者了解到，这批ETF产品主要聚焦半导体、算力等科技产业关键领域，为投资者参与科技产业发展提供更多选择。其中，沪深港算力ETF有利于两地资本市场深化务实合作、密切协同发展。本批产品跟踪的三条指数均为首次发行场内产品的新指数，多只产品同时获批，将进一步丰富场内指数化投资工具箱。
 业内人士认为，ETF作为高效透明的指数化投资工具，此次产品集中获批和高效受理，体现了证监会持续加大权益类基金产品供给力度、支持基金管理人逆周期布局的监管导向。","近日,23只ETF产品集中获批,包括10只科创创业半导体ETF、7只沪深港算力ETF和6只中证航运ETF。

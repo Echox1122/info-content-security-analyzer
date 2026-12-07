@@ -21,29 +21,26 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-# 字段顺序与中文表头（键名 -> 中文）
-HEADERS: list[tuple[str, str]] = [
-    ("id", "编号"),
-    ("dedup_hash", "去重指纹"),
-    ("source_type", "来源类型"),
-    ("source_name", "来源名称"),
-    ("source_url", "来源地址"),
-    ("crawl_time", "采集时间"),
-    ("channel", "频道"),
-    ("title", "标题"),
-    ("raw_text", "原始正文"),
-    ("clean_text", "清洗正文"),
-    ("token_count", "有效词数"),
-    ("category", "内容类别"),
-    ("risk_score", "风险分"),
-    ("risk_level", "风险等级"),
-    ("hit_words", "命中词"),
-    ("sentiment", "情感(正面概率)"),
-    ("reasons", "判定依据"),
-    ("regex_hits", "正则特征"),
-    ("explain", "判定结论"),
-    ("analyzed", "已分析"),
+from config.settings import FIELD_LABELS
+
+# 导出字段顺序（中文表头取自 settings.FIELD_LABELS，与 CSV 导出共用一份映射）
+EXPORT_ORDER: list[str] = [
+    "id", "dedup_hash", "source_type", "source_name", "source_url",
+    "crawl_time", "channel", "title", "raw_text", "clean_text",
+    "token_count", "category", "risk_score", "risk_level", "hit_words",
+    "sentiment", "reasons", "regex_hits", "explain", "analyzed",
 ]
+HEADERS: list[tuple[str, str]] = [(k, FIELD_LABELS.get(k, k)) for k in EXPORT_ORDER]
+# 反向映射：中文表头 -> 字段名。兼容两类输入：数据库 rows（英文键）
+# 与导出 CSV 再读入的 rows（中文键，DictReader 以表头为键）。
+_BY_CN = {cn: key for key, cn in HEADERS}
+
+
+def _pick(r: dict, key: str, cn: str):
+    """优先英文键取值，取不到再按中文表头取值。"""
+    if key in r:
+        return r[key]
+    return r.get(cn)
 
 WIDTHS = {
     "id": 8, "dedup_hash": 34, "source_type": 12, "source_name": 14,
@@ -70,8 +67,8 @@ def export_excel(rows: list[dict], path: str | Path) -> int:
 
     for r in rows:
         line: list[str] = []
-        for key, _ in HEADERS:
-            v = r.get(key) or ""
+        for key, cn in HEADERS:
+            v = _pick(r, key, cn) or ""
             if key in MULTILINE_COLS:
                 v = str(v).replace("\r\n", "\n").replace("\n", " ⏎ ")
             if key in EMPTY_COLS and not str(v).strip():

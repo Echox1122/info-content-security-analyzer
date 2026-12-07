@@ -7,6 +7,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from config.settings import FIELD_LABELS
+
 SCHEMA_SQLITE = """
 CREATE TABLE IF NOT EXISTS records (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -321,25 +323,30 @@ class Database:
             conn.close()
 
     # ------------------------------------------------------------------ 导出
+    @staticmethod
+    def _zh_header(cols: list[str]) -> list[str]:
+        """导出表头转中文（未知字段保留原名）。"""
+        return [FIELD_LABELS.get(c, c) for c in cols]
+
     def export_csv(self, path: str | Path) -> int:
         rows = self._select("SELECT * FROM records ORDER BY id")
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         with open(target, "w", encoding="utf-8-sig", newline="") as fh:
             writer = csv.writer(fh)
-            header = ["id"] + EXPORT_COLUMNS
+            header = self._zh_header(["id"] + EXPORT_COLUMNS)
             writer.writerow(header)
             for r in rows:
-                writer.writerow([r.get(h, "") for h in header])
+                writer.writerow([r.get(h, "") for h in ["id"] + EXPORT_COLUMNS])
         return len(rows)
 
     def export_csv_rows(self, rows: list[dict], path: str | Path) -> int:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        header = ["id"] + EXPORT_COLUMNS
+        header = self._zh_header(["id"] + EXPORT_COLUMNS)
         with open(target, "w", encoding="utf-8-sig", newline="") as fh:
             writer = csv.writer(fh)
             writer.writerow(header)
             for r in rows:
-                writer.writerow([r.get(h, "") for h in header])
+                writer.writerow([r.get(h, "") for h in ["id"] + EXPORT_COLUMNS])
         return len(rows)

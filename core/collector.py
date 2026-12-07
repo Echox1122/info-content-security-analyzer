@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import re
 import time
@@ -269,7 +270,9 @@ class Collector:
 
     def _read_csv(self, p: Path) -> list[dict]:
         text = self._read_text_any(p)
-        reader = csv.DictReader(text.splitlines())
+        # 用 StringIO 交给 csv 模块自己切行：正文里的引号包裹换行才能正确解析，
+        # splitlines() 预切行会把多行字段从中间拆断导致字段错位
+        reader = csv.DictReader(io.StringIO(text))
         if not reader.fieldnames:
             return []
         fields = [f.strip() for f in reader.fieldnames]
@@ -279,7 +282,7 @@ class Collector:
                     if f.lower() == c.lower():
                         return f
             return None
-        text_col = pick(["text", "content", "正文", "内容", "body"])
+        text_col = pick(["text", "content", "正文", "内容", "body", "原始正文", "清洗正文"])
         title_col = pick(["title", "标题", "name"])
         chan_col = pick(["channel", "频道", "类别", "category"])
         rows = []
