@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMessageBox,
                                QVBoxLayout, QWidget)
 
-from config.settings import APP_VERSION, DATA_DIR, OUTPUT_DIR
+from config.settings import APP_NAME, APP_VERSION, DATA_DIR, OUTPUT_DIR
 from ui.clear_data_dialog import choose_clear_rows
 from ui.widgets import StatCard, fill_table, make_table
 
@@ -39,7 +39,7 @@ class HomePage(QWidget):
 
         root.addWidget(page_header(
             "系统概览",
-            f"网络信息内容安全分析系统 v{APP_VERSION} · 采集 → 预处理 → 分析 → 可视化 → 存储 全链路",
+            f"{APP_NAME} v{APP_VERSION} · 采集 → 预处理 → 分析 → 可视化 → 存储 全链路",
         ))
 
         cards = QHBoxLayout()

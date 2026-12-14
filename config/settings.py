@@ -16,7 +16,7 @@ SAMPLE_DIR = RES_DIR / "samples"
 DEFAULT_DB = DATA_DIR / "content_security.db"
 CONFIG_FILE = DATA_DIR / "db_config.json"
 
-APP_NAME = "网络信息内容安全分析系统"
+APP_NAME = "观澜·网络内容安全分析系统"
 APP_VERSION = "1.0.0"
 
 # 数据字段中文表头（数据库/CSV/Excel 导出共用，键为数据库字段名）
