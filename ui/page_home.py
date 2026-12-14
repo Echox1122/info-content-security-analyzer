@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget)
+import json
 
-from config.settings import APP_VERSION
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMessageBox,
+                               QVBoxLayout, QWidget)
+
+from config.settings import APP_VERSION, DATA_DIR, OUTPUT_DIR
+from ui.clear_data_dialog import choose_clear_rows
 from ui.widgets import StatCard, fill_table, make_table
 
 
@@ -24,6 +28,8 @@ def page_header(title: str, desc: str) -> QWidget:
 
 
 class HomePage(QWidget):
+    changed = Signal()
+
     def __init__(self, ctx, parent=None):
         super().__init__(parent)
         self.ctx = ctx
@@ -38,10 +44,12 @@ class HomePage(QWidget):
 
         cards = QHBoxLayout()
         cards.setSpacing(14)
-        self.card_total = StatCard("数据集总量", "0", "#185FA5", self)
+        self.card_total = StatCard(
+            "数据集总量", "0", "#185FA5", self, action_text="清理数据")
         self.card_done = StatCard("已完成分析", "0", "#1D9E75", self)
         self.card_high = StatCard("高风险记录", "0", "#E24B4A", self)
         self.card_src = StatCard("覆盖频道 / 来源", "0", "#7F77DD", self)
+        self.card_total.action_button.clicked.connect(self._clear_data)
         for c in (self.card_total, self.card_done, self.card_high, self.card_src):
             cards.addWidget(c, 1)
         root.addLayout(cards)
@@ -124,3 +132,42 @@ class HomePage(QWidget):
             ("来源类型", "source_type"), ("采集时间", "crawl_time"),
             ("风险等级", "risk_level"),
         ], badge_key="risk_level")
+
+    # ------------------------------------------------------------ 条件清理
+    def _clear_data(self) -> None:
+        try:
+            rows = self.ctx.db.query(limit=100000)
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(self, "读取失败", str(exc))
+            return
+        selected = choose_clear_rows(rows, self, auto_backup=self.ctx.db.is_sqlite)
+        if not selected:
+            return
+
+        backup_text = "（未自动备份）"
+        try:
+            if self.ctx.db.is_sqlite:
+                backup = self.ctx.db.backup()
+                backup_text = str(backup)
+            deleted = self.ctx.db.delete_ids([r.get("id") for r in selected])
+            # 删除后同步本地数据真值与离线副本，避免口径漂移
+            self.ctx.db.export_csv(OUTPUT_DIR / "分析结果数据.csv")
+            remaining = sorted(self.ctx.db.query(limit=100000),
+                               key=lambda r: r.get("id") or 0)
+            seed = DATA_DIR / "seed_records.jsonl"
+            seed.parent.mkdir(parents=True, exist_ok=True)
+            with open(seed, "w", encoding="utf-8") as fh:
+                for rec in remaining:
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(self, "清理失败", str(exc))
+            self.refresh()
+            return
+
+        QMessageBox.information(
+            self, "清理完成",
+            f"已删除 {deleted} 条记录。\n数据库备份：{backup_text}\n"
+            "本地主 CSV 与离线副本已同步更新。",
+        )
+        self.refresh()
+        self.changed.emit()

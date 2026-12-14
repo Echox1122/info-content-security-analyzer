@@ -6,9 +6,10 @@ import time
 
 from PySide6.QtCore import QThread, Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHeaderView, QLabel,
-                               QPlainTextEdit, QSizePolicy, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout,
+                               QHeaderView, QLabel, QPlainTextEdit, QPushButton,
+                               QSizePolicy, QTableWidget, QTableWidgetItem,
+                               QVBoxLayout, QWidget)
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
@@ -45,22 +46,35 @@ class Worker(QThread):
 
 class StatCard(QFrame):
     def __init__(self, title: str, value: str = "0", color: str = "#185FA5",
-                 parent=None):
+                 parent=None, action_text: str | None = None):
         super().__init__(parent)
         self.setObjectName("Card")
         self.setMinimumHeight(88)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(6)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(6)
         self.title_label = QLabel(title)
         self.title_label.setObjectName("StatTitle")
+        header.addWidget(self.title_label)
+        header.addStretch(1)
+        self.action_button: QPushButton | None = None
+        if action_text:
+            self.action_button = QPushButton(action_text)
+            self.action_button.setObjectName("MiniButton")
+            self.action_button.setCursor(Qt.PointingHandCursor)
+            header.addWidget(self.action_button)
+        layout.addLayout(header)
+
         self.value_label = QLabel(value)
         self.value_label.setStyleSheet(
             f"font-size: 26px; font-weight: 500; color: {color};"
         )
         self.sub_label = QLabel("")
         self.sub_label.setObjectName("Hint")
-        layout.addWidget(self.title_label)
         layout.addWidget(self.value_label)
         layout.addWidget(self.sub_label)
         layout.addStretch(1)

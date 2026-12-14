@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import csv
+import shutil
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -321,6 +323,34 @@ class Database:
                     cur.execute("TRUNCATE TABLE records")
         finally:
             conn.close()
+
+    def delete_ids(self, ids: Sequence[Any]) -> int:
+        """按主键批量删除，返回实际删除条数。"""
+        ids = list(ids)
+        if not ids:
+            return 0
+        marks = ",".join([self._placeholder()] * len(ids))
+        sql = f"DELETE FROM records WHERE id IN ({marks})"
+        conn = self.connect()
+        try:
+            if self.is_sqlite:
+                with conn:
+                    cur = conn.execute(sql, ids)
+                    return cur.rowcount
+            with conn.cursor() as cur:
+                cur.execute(sql, ids)
+                return cur.rowcount
+        finally:
+            conn.close()
+
+    def backup(self) -> Path:
+        """备份 SQLite 数据库文件，返回备份路径。"""
+        if not self.is_sqlite or self.path is None:
+            raise DatabaseError("只有 SQLite 支持自动文件备份，请先手动备份当前数据库")
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        target = self.path.with_name(f"{self.path.stem}.bak_{stamp}{self.path.suffix}")
+        shutil.copy2(self.path, target)
+        return target
 
     # ------------------------------------------------------------------ 导出
     @staticmethod

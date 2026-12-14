@@ -89,7 +89,7 @@ class MainWindow(QWidget):
         for page in (self.home, self.collect, self.process, self.analyze, self.database):
             self.stack.addWidget(page)
 
-        for page in (self.collect, self.analyze, self.database):
+        for page in (self.home, self.collect, self.analyze, self.database):
             page.changed.connect(self.refresh_all)
 
         self.switch(0)
