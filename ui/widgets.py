@@ -15,10 +15,10 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
 LEVEL_COLORS = {
-    "高": ("#FCEBEB", "#A32D2D"),
-    "中": ("#FAEEDA", "#854F0B"),
-    "低": ("#E6F1FB", "#185FA5"),
-    "无": ("#EAF3DE", "#3B6D11"),
+    "高": ("#FDECEC", "#9B2C2C"),
+    "中": ("#FFF4E5", "#8A4B08"),
+    "低": ("#E8F1FF", "#1D4ED8"),
+    "无": ("#E8F6EF", "#166534"),
 }
 
 
@@ -48,7 +48,7 @@ class StatCard(QFrame):
     def __init__(self, title: str, value: str = "0", color: str = "#185FA5",
                  parent=None, action_text: str | None = None):
         super().__init__(parent)
-        self.setObjectName("Card")
+        self.setObjectName("StatCard")
         self.setMinimumHeight(88)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
@@ -70,8 +70,9 @@ class StatCard(QFrame):
         layout.addLayout(header)
 
         self.value_label = QLabel(value)
+        self.value_label.setObjectName("StatValue")
         self.value_label.setStyleSheet(
-            f"font-size: 26px; font-weight: 500; color: {color};"
+            f"font-size: 28px; font-weight: 500; color: {color};"
         )
         self.sub_label = QLabel("")
         self.sub_label.setObjectName("Hint")
@@ -103,7 +104,7 @@ class ChartBox(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(6, 6, 6, 6)
+        self._layout.setContentsMargins(8, 8, 8, 8)
         self._canvas: FigureCanvasQTAgg | None = None
 
     def set_figure(self, fig: Figure) -> None:
@@ -131,11 +132,12 @@ def make_table(headers: list[str], widths: list[int] | None = None,
     table.setSelectionMode(QAbstractItemView.SingleSelection)
     table.setEditTriggers(QAbstractItemView.NoEditTriggers)
     table.setShowGrid(False)
+    table.setAlternatingRowColors(True)
     table.setWordWrap(False)
     table.horizontalHeader().setHighlightSections(False)
     table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
     table.horizontalHeader().setStretchLastSection(False)
-    table.verticalHeader().setDefaultSectionSize(34)
+    table.verticalHeader().setDefaultSectionSize(36)
     if widths:
         for i, w in enumerate(widths):
             table.setColumnWidth(i, w)
@@ -160,7 +162,7 @@ def fill_table(table: QTableWidget, rows: list[dict], columns: list[tuple[str, s
             item = QTableWidgetItem(str(value))
             item.setToolTip(str(value))
             if badge_key and key == badge_key:
-                bg, fg = LEVEL_COLORS.get(str(value), ("#F2F3F5", "#4E5969"))
+                bg, fg = LEVEL_COLORS.get(str(value), ("#F1F4F8", "#334155"))
                 item.setBackground(QColor(bg))
                 item.setForeground(QColor(fg))
                 item.setTextAlignment(Qt.AlignCenter)
@@ -170,5 +172,5 @@ def fill_table(table: QTableWidget, rows: list[dict], columns: list[tuple[str, s
 def hline() -> QFrame:
     line = QFrame()
     line.setFrameShape(QFrame.HLine)
-    line.setStyleSheet("color: #E5E6EB; background: #E5E6EB; max-height: 1px;")
+    line.setStyleSheet("color: #DDE5F0; background: #DDE5F0; max-height: 1px;")
     return line

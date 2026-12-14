@@ -40,7 +40,7 @@ class AnalyzePage(QWidget):
         ))
 
         bar_card = QFrame()
-        bar_card.setObjectName("Card")
+        bar_card.setObjectName("ToolbarCard")
         bar = QHBoxLayout(bar_card)
         bar.setContentsMargins(18, 14, 18, 14)
         bar.setSpacing(10)
@@ -54,7 +54,6 @@ class AnalyzePage(QWidget):
         bar.addWidget(self.btn_csv)
 
         self.btn_excel = QPushButton("导出 Excel")
-        self.btn_excel.setObjectName("Primary")
         self.btn_excel.clicked.connect(self._export_excel)
         bar.addWidget(self.btn_excel)
 

@@ -45,10 +45,10 @@ class HomePage(QWidget):
         cards = QHBoxLayout()
         cards.setSpacing(14)
         self.card_total = StatCard(
-            "数据集总量", "0", "#185FA5", self, action_text="清理数据")
-        self.card_done = StatCard("已完成分析", "0", "#1D9E75", self)
-        self.card_high = StatCard("高风险记录", "0", "#E24B4A", self)
-        self.card_src = StatCard("覆盖频道 / 来源", "0", "#7F77DD", self)
+            "数据集总量", "0", "#1D4ED8", self, action_text="清理数据")
+        self.card_done = StatCard("已完成分析", "0", "#1E7A5A", self)
+        self.card_high = StatCard("高风险记录", "0", "#C0392B", self)
+        self.card_src = StatCard("覆盖频道 / 来源", "0", "#6D5BD0", self)
         self.card_total.action_button.clicked.connect(self._clear_data)
         for c in (self.card_total, self.card_done, self.card_high, self.card_src):
             cards.addWidget(c, 1)

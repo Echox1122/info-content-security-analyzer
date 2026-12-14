@@ -84,7 +84,7 @@ class DatabasePage(QWidget):
             t = QLabel(title)
             t.setObjectName("StatTitle")
             v = QLabel("—")
-            v.setStyleSheet("font-size: 15px; font-weight: 500; color: #1F2329;")
+            v.setObjectName("StatValueSmall")
             box.addWidget(t)
             box.addWidget(v)
             self.stat_labels[key] = v
@@ -115,7 +115,6 @@ class DatabasePage(QWidget):
         b_query.clicked.connect(self._query)
         row.addWidget(b_query)
         b_export_xlsx = QPushButton("导出 Excel")
-        b_export_xlsx.setObjectName("Primary")
         b_export_xlsx.clicked.connect(lambda: self._export(True))
         row.addWidget(b_export_xlsx)
         b_export = QPushButton("导出 CSV")
