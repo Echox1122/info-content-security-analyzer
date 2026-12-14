@@ -4,10 +4,11 @@ __pycache__/
 .venv/
 venv/
 
-# 运行期生成
+# 运行期生成（旧数据不上传 GitHub）
 data/*.db
 data/*.db.bak_*
 data/db_config.json
+data/seed_records.jsonl
 # 导出结果（CSV/xlsx/图表等）只在本地，不上传 GitHub
 output/
 *.log
