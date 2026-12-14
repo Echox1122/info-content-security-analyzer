@@ -10,6 +10,9 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout,
 from config.settings import DEFAULT_MAX_LEN
 from ui.page_home import page_header
 
+# 下拉最多列出多少条（防止超大库一次填充卡顿）；实际总数在 sel_hint 中单独提示
+LIST_LIMIT = 800
+
 
 class ProcessPage(QWidget):
     def __init__(self, ctx, parent=None):
@@ -35,6 +38,10 @@ class ProcessPage(QWidget):
         self.combo.setMinimumWidth(420)
         self.combo.currentIndexChanged.connect(self._render)
         sel.addWidget(self.combo, 1)
+        # 总条数与编号范围的对照，避免"下拉编号只有 1..N"被误读成数据总量
+        self.sel_hint = QLabel("—")
+        self.sel_hint.setObjectName("Hint")
+        sel.addWidget(self.sel_hint)
         btn = QPushButton("重新处理")
         btn.clicked.connect(self._render)
         sel.addWidget(btn)
@@ -125,14 +132,31 @@ class ProcessPage(QWidget):
     def refresh(self) -> None:
         current = self.combo.currentData()
         try:
-            self._records = self.ctx.db.query(limit=800)
+            self._records = self.ctx.db.query(limit=LIST_LIMIT)
         except Exception:
             self._records = []
+        try:
+            total = self.ctx.db.count()
+        except Exception:
+            total = len(self._records)
         self.combo.blockSignals(True)
         self.combo.clear()
-        for r in self._records:
+        # 编号按列表顺序从 1 开始（1、2、3…），与数据库自增 id 解耦：
+        # 自增 id 因清理/去重会跳号（如 1721、1720），直接显示容易误以为漏记录。
+        # 真实 id 仍放在 itemData 与悬停提示中，保证可逐条溯源。
+        for i, r in enumerate(self._records, start=1):
             title = (r.get("title") or r.get("raw_text") or "")[:38]
-            self.combo.addItem(f"#{r['id']}  {title}", r["id"])
+            self.combo.addItem(f"{i}  {title}", r["id"])
+            self.combo.setItemData(i - 1, f"数据库 ID：{r['id']}", Qt.ToolTipRole)
+        self.combo.blockSignals(False)
+        shown = len(self._records)
+        self.sel_hint.setText(
+            f"共 {total} 条 ｜ 编号 1–{shown}" if shown else f"共 {total} 条"
+        )
+        self.sel_hint.setToolTip(
+            f"数据库共 {total} 条记录，下拉按发布时间倒序列出编号 1–{shown}"
+            + ("（超出上限仅列最近若干条）" if total > shown else "")
+        )
         self.combo.blockSignals(False)
         if current is not None:
             idx = self.combo.findData(current)
