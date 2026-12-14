@@ -16,7 +16,7 @@
 | 文本信息预处理 | HTML 标签清洗、NFKC 规范化、零宽/控制符/表情噪声过滤、长度截断、jieba 分词、停用词过滤；各步字数中间结果可对照 | `core/preprocessor.py` |
 | 数据分析 | 7 类 174 词分级词库 + 5 类正则（身份证/银行卡/手机号/社交账号/外链）+ 加权评分 + 情感倾向；变体归一化（谐音/繁简/分隔符/拼音缩写）+ 上下文白名单与否定语境抑制误报；输出类别、分值、等级、命中词与判定依据 | `core/analyzer.py` |
 | 数据可视化 | 频道分布柱状图、风险等级环形图（图例标注避免重叠）、高频词条形图、词云、频道×等级 100% 堆叠构成图；支持导出 PNG | `core/charts.py` |
-| 数据库链接存取 | SQLite 默认 + MySQL 可选；连接配置/登录界面、建表、写入、条件查询、按类型+范围导出 CSV/Excel、按条件清理并自动备份 | `core/database.py` `ui/page_database.py` `ui/record_filter.py` |
+| 数据库链接存取 | SQLite 默认（已实测）+ MySQL 可选分支（代码就绪，需装 pymysql，演示以 SQLite 为准）；连接配置/登录界面、建表、写入、条件查询、按类型+范围导出 CSV/Excel、按条件清理并自动备份 | `core/database.py` `ui/page_database.py` `ui/record_filter.py` |
 | 可视化界面与交互 | 主界面 / 采集交互 / 输入输出 / 图表展示 / 数据库配置 五类界面齐备；概览页提供清理数据入口 | `ui/` |
 | 数据规模与规范性 | 834 条记录，`output/分析结果数据.csv`（UTF-8-BOM，20 列，判定依据 100% 非空） | `tools/build_dataset.py` |
 
@@ -30,7 +30,7 @@
 │   ├── collector.py        采集与导入、去重、来源标注
 │   ├── preprocessor.py     清洗、规范化、分词、去停用词
 │   ├── analyzer.py         规则分析、评分、情感
-│   ├── database.py         SQLite/MySQL 存取与导出
+│   ├── database.py         SQLite（默认）/ MySQL（可选）存取与导出
 │   ├── exporter.py         Excel 浏览版导出（中文表头 + 观感优化）
 │   └── charts.py           五类可视化图表
 ├── ui/
