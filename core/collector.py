@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -26,6 +26,18 @@ NEWS_BASE = "https://www.chinanews.com.cn"
 NEWS_LIST = NEWS_BASE + "/scroll-news/news{p}.html"
 
 _TAIL = re.compile(r"【编辑[:：].*?】|责任编辑[:：].*$|\(完\)$")
+
+# 来源名称展示：限定内置站点用中文名，其余站点直接显示域名，
+# 避免任意网页都被标成"中国新闻网"导致来源标注失真。
+_SOURCE_LABELS = {"chinanews.com.cn": "中国新闻网", "chinanews.com": "中国新闻网"}
+
+
+def source_name_for(url: str) -> str:
+    """按域名给出可读来源名（未知站点回落到域名）。"""
+    host = (urlparse(url).netloc or "").lower().split(":")[0]
+    if host.startswith("www."):
+        host = host[4:]
+    return _SOURCE_LABELS.get(host, host or "网页采集")
 
 
 def make_dedup_hash(title: str, text: str) -> str:
@@ -145,12 +157,14 @@ class Collector:
         if not html_text:
             return None
         title, body = self.extract_article(html_text)
+        if not title and not body:
+            return None
         if not body:
             body = title
         # 二次编码等无法修复的乱码直接丢弃，避免脏数据入库污染分析与展示
         if self._latin_garbage_ratio(title) > 0.05 or self._latin_garbage_ratio(body) > 0.05:
             return None
-        return build_record(source_type="web", source_name="中国新闻网",
+        return build_record(source_type="web", source_name=source_name_for(url),
                             source_url=url, title=title, text=body)
 
     def crawl_url(self, url: str) -> dict | None:
