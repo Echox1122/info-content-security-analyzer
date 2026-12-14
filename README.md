@@ -48,6 +48,7 @@
 ├── resources/
 │   ├── sensitive_words.txt 分级敏感词库（7 类，带权重）
 │   ├── stopwords.txt       中文停用词表
+│   ├── icons/              数值框步进箭头（arrow_up / arrow_down.svg）
 │   └── samples/演示样本.csv 46 条测试语料（各类违规样本）
 ├── tools/build_dataset.py      一键构建演示数据集
 ├── tools/clean_garbled_final.py  二次编码乱码彻底清洗

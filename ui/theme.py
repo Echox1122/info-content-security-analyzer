@@ -4,6 +4,14 @@ from pathlib import Path
 
 from PySide6.QtGui import QFont, QFontDatabase
 
+from config.settings import RES_DIR
+
+# 数值框上下箭头的图标路径占位符：apply_theme 时替换为绝对路径。
+# 只给按钮尺寸而不给 image 时，Qt 不会绘制任何箭头（只剩空白按钮），
+# 因此这里显式提供三角图标，保证“看得到、点得着”。
+ARROW_UP_PLACEHOLDER = "__ARROW_UP__"
+ARROW_DOWN_PLACEHOLDER = "__ARROW_DOWN__"
+
 # 显式加载中文字体，避免部分环境下字体回退失败出现方块
 FONT_FILES = [
     "C:/Windows/Fonts/msyh.ttc",
@@ -182,8 +190,12 @@ QSpinBox::up-button:pressed, QSpinBox::down-button:pressed,
 QDoubleSpinBox::up-button:pressed, QDoubleSpinBox::down-button:pressed {
     background: #D3E0F7;
 }
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { width: 8px; height: 8px; }
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { width: 8px; height: 8px; }
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+    image: url("__ARROW_UP__"); width: 9px; height: 6px;
+}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
+    image: url("__ARROW_DOWN__"); width: 9px; height: 6px;
+}
 
 QCheckBox, QRadioButton { color: #334155; spacing: 6px; }
 QCheckBox::indicator, QRadioButton::indicator {
@@ -291,7 +303,23 @@ def load_fonts() -> str:
     return FONT_FAMILY
 
 
+def _icon_url(filename: str) -> str:
+    """返回图标绝对路径（POSIX 形式，避免 Windows 反斜杠转义）。缺失返回空串。"""
+    path = RES_DIR / "icons" / filename
+    return path.as_posix() if path.exists() else ""
+
+
 def apply_theme(app) -> None:
     family = load_fonts()
     app.setFont(QFont(family, 10))
-    app.setStyleSheet(QSS)
+    # 注入箭头图标路径；图标缺失时降级为不绘制（image: none），不影响启动
+    up = _icon_url("arrow_up.svg")
+    down = _icon_url("arrow_down.svg")
+    sheet = QSS.replace(
+        f'image: url("{ARROW_UP_PLACEHOLDER}")',
+        f'image: url("{up}")' if up else "image: none",
+    ).replace(
+        f'image: url("{ARROW_DOWN_PLACEHOLDER}")',
+        f'image: url("{down}")' if down else "image: none",
+    )
+    app.setStyleSheet(sheet)
