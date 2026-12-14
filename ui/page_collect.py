@@ -109,6 +109,7 @@ class CollectPage(QWidget):
         self.pages.setRange(1, 20)
         self.pages.setValue(3)
         self.pages.setSuffix(" 页")
+        self.pages.setMinimumWidth(92)
         lay.addWidget(self.pages)
 
         lay.addWidget(QLabel("条数上限"))
@@ -116,6 +117,7 @@ class CollectPage(QWidget):
         self.limit.setRange(0, 3000)
         self.limit.setValue(0)
         self.limit.setSpecialValueText("不限")
+        self.limit.setMinimumWidth(110)
         lay.addWidget(self.limit)
 
         self.fetch_body = QCheckBox("抓取正文（不勾选则只取标题，速度更快）")

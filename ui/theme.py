@@ -144,10 +144,14 @@ QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {
     selection-background-color: #DCE9FF;
     selection-color: #172033;
 }
+/* 数值框右侧必须为步进按钮留出空间，否则按钮会压在文字上：
+   表现为“点不进去输入”且“看不到上下箭头”。 */
+QSpinBox, QDoubleSpinBox { padding-right: 26px; }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
     border: 2px solid #1D4ED8;
     padding: 5px 9px;
 }
+QSpinBox:focus, QDoubleSpinBox:focus { padding-right: 25px; }
 QComboBox::drop-down { border: none; width: 22px; }
 QComboBox QAbstractItemView {
     border: 1px solid #DDE5F0;
@@ -156,11 +160,30 @@ QComboBox QAbstractItemView {
     selection-background-color: #DCE9FF;
     selection-color: #172033;
 }
-QSpinBox::up-button, QSpinBox::down-button {
-    width: 16px; background: #F4F7FB; border: none;
+QSpinBox::up-button, QSpinBox::down-button,
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 22px;
+    background: #F4F7FB;
+    border: none;
+    border-left: 1px solid #DDE5F0;
 }
-QSpinBox::up-button { border-top-right-radius: 8px; }
-QSpinBox::down-button { border-bottom-right-radius: 8px; }
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    subcontrol-position: top right; border-top-right-radius: 8px;
+}
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-position: bottom right; border-bottom-right-radius: 8px;
+}
+QSpinBox::up-button:hover, QSpinBox::down-button:hover,
+QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover {
+    background: #E4ECFA;
+}
+QSpinBox::up-button:pressed, QSpinBox::down-button:pressed,
+QDoubleSpinBox::up-button:pressed, QDoubleSpinBox::down-button:pressed {
+    background: #D3E0F7;
+}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { width: 8px; height: 8px; }
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { width: 8px; height: 8px; }
 
 QCheckBox, QRadioButton { color: #334155; spacing: 6px; }
 QCheckBox::indicator, QRadioButton::indicator {
