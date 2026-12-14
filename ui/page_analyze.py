@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel,
@@ -164,12 +163,6 @@ class AnalyzePage(QWidget):
             self._drawn.add(key)
         except Exception as exc:  # noqa: BLE001
             print(f"chart {key} failed: {exc}")
-
-    def _draw_charts(self) -> None:
-        """兼容旧调用：强制重绘全部图表（导出图片等场景）。"""
-        self._drawn.clear()
-        for i in range(len(self._chart_keys)):
-            self._ensure_chart(i)
 
     def _show_reason(self) -> None:
         rows = self.table.selectionModel().selectedRows()

@@ -18,7 +18,6 @@ from pathlib import Path
 # 风险等级阈值
 LEVEL_THRESHOLDS = ((60, "高"), (30, "中"), (8, "低"))
 LEVEL_DEFAULT = "无"
-LEVEL_ORDER = ["高", "中", "低", "无"]
 
 # 原始权重分的满分基准：单条记录原始分达到 30 即视为满分 100，
 # 这样单类 3 个敏感词或"身份证+银行卡"组合能落到高危区间。
@@ -97,11 +96,6 @@ NEGATION = re.compile(
 # 上下文窗口：否定词跨度小（前后 8 字），健康/环保等语义跨度更大（前后 24 字）
 WINDOW = 8
 CTX_WINDOW = 24
-
-
-def normalize_variants(text: str) -> str:
-    """兼容旧接口：返回归一化后的文本。"""
-    return normalize_variants_ex(text)[0]
 
 
 def normalize_variants_ex(text: str) -> tuple[str, list[str]]:

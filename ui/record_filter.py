@@ -11,7 +11,8 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QComboBox, QFormLayout, QLabel, QLineEdit,
                                QVBoxLayout, QWidget)
 
-LEVEL_ORDER = ["高", "中", "低", "无"]
+from config.settings import LEVEL_ORDER
+
 SOURCE_LABELS = {"web": "网页采集", "file": "文件导入"}
 
 

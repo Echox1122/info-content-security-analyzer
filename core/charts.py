@@ -8,13 +8,10 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-import matplotlib
 from matplotlib import font_manager, rcParams
 from matplotlib.figure import Figure
 
-LEVEL_ORDER = ["高", "中", "低", "无"]
-PALETTE = ["#378ADD", "#1D9E75", "#EF9F27", "#D4537E", "#7F77DD",
-           "#639922", "#E24B4A", "#888780"]
+from config.settings import LEVEL_ORDER
 
 _FONT_READY = False
 _STOPWORDS: set[str] | None = None

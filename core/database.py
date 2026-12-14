@@ -125,13 +125,12 @@ class Database:
             conn.row_factory = sqlite3.Row
             return conn
         try:
-            import pymysql  # noqa: F401
+            import pymysql
         except ImportError as exc:
             raise DatabaseError(
                 "MySQL 连接需要先安装 pymysql：pip install pymysql -i "
                 "https://mirrors.aliyun.com/pypi/simple"
             ) from exc
-        import pymysql
         return pymysql.connect(
             host=self.host, port=self.port, user=self.user,
             password=self.password, database=self.database,

@@ -7,7 +7,6 @@ import re
 import unicodedata
 from pathlib import Path
 
-import chardet
 import jieba
 
 jieba.setLogLevel(20)
@@ -44,18 +43,6 @@ class Preprocessor:
                 if w and not w.startswith("#"):
                     words.add(w)
         return words
-
-    @staticmethod
-    def detect_decode(data: bytes) -> tuple[str, str]:
-        """把字节流解码成文本，返回 (文本, 实际编码)。"""
-        guess = chardet.detect(data[:200000])
-        encoding = (guess.get("encoding") or "utf-8").lower()
-        for enc in (encoding, "utf-8", "gb18030", "gbk"):
-            try:
-                return data.decode(enc), enc
-            except (UnicodeDecodeError, LookupError):
-                continue
-        return data.decode("utf-8", errors="ignore"), "utf-8(ignore)"
 
     @staticmethod
     def strip_html(text: str) -> str:

@@ -180,3 +180,18 @@
 - **处理**：统一改为"SQLite 默认（已实测）/ MySQL 可选分支（需 pymysql，演示以 SQLite 为准）"，涉及说明书 1.2 指标表、2.1 需求、3.2 选型、4.5 数据库模块、架构图，以及 README 功能表与目录树。**不动任何代码**，MySQL 分支保持就绪状态。
 - **理由**：既保留"双数据库能力"的完整叙述，又不构成现场必演示的承诺；SQLite 单文件已满足存储、查询、读取与连接配置界面的全部硬性要求。
 - **边界**：纯文档措辞调整，无代码变更、无数据触碰。
+
+### （代码清理）移除死代码与重复定义（2026-12-14）
+
+- **人工需求**：检查代码中冗余、无用的部分并优化。
+- **排查方法**：`pyflakes` 静态告警 + 自写 AST 脚本统计"定义后在整项目 py 文本中的引用次数"，交叉定位；对每个候选人工判断是否为 Qt 虚函数框架回调（`Worker.run`、`MainWindow.sizeHint` 属框架调用，保留）。
+- **清理清单**：
+  1. 无调用函数——`analyzer.normalize_variants`（内部已改用 `_ex` 版本）、`preprocessor.detect_decode`（采集器已改自研解码打分，且依赖未声明的 chardet）、`page_analyze._draw_charts`（导出图片直接遍历 `_charts`，从未调用）、`widgets.hline`；
+  2. 未使用符号——`analyzer.LEVEL_ORDER`、`charts.PALETTE`、`exporter._BY_CN`、`settings.DOCS_DIR`；
+  3. 未使用导入——`charts` 顶层 `import matplotlib`、`page_analyze` 的 `Path`、`page_database` 的 `Qt`；
+  4. 重复定义——`LEVEL_ORDER` 原在 analyzer/charts/record_filter 三处重复，收敛到 `config.settings` 单一来源；
+  5. `database.connect` 的 pymysql 重复 import；
+  6. 一次性脚本——删 `tools/fix_garbled.py`（已被 `clean_garbled_final.py` 取代）、`tools/backfill_reasons.py`（回填已完成），Git 历史可追溯；
+  7. `requirements.txt` 移除 chardet（仅被已删的 detect_decode 使用）。
+- **验证**：pyflakes 0 告警；compileall 通过；`analyzer_selftest` 21 项全过、样本 38/38 检出 0/8 误报；**834 条只读回归与清理前完全一致**（高3/中20/低16/无795，18 条变化），证明是纯删除、逻辑零变化；离屏五页面冒烟通过。13 文件变更、净减 189 行。
+- **边界**：只删不改行为；未触碰数据、未改判定逻辑。

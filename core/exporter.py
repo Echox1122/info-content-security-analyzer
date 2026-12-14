@@ -31,9 +31,6 @@ EXPORT_ORDER: list[str] = [
     "sentiment", "reasons", "regex_hits", "explain", "analyzed",
 ]
 HEADERS: list[tuple[str, str]] = [(k, FIELD_LABELS.get(k, k)) for k in EXPORT_ORDER]
-# 反向映射：中文表头 -> 字段名。兼容两类输入：数据库 rows（英文键）
-# 与导出 CSV 再读入的 rows（中文键，DictReader 以表头为键）。
-_BY_CN = {cn: key for key, cn in HEADERS}
 
 
 def _pick(r: dict, key: str, cn: str):

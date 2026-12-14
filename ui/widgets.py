@@ -169,8 +169,3 @@ def fill_table(table: QTableWidget, rows: list[dict], columns: list[tuple[str, s
             table.setItem(r, c, item)
 
 
-def hline() -> QFrame:
-    line = QFrame()
-    line.setFrameShape(QFrame.HLine)
-    line.setStyleSheet("color: #DDE5F0; background: #DDE5F0; max-height: 1px;")
-    return line

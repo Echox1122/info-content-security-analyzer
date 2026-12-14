@@ -7,7 +7,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 RES_DIR = BASE_DIR / "resources"
 DATA_DIR = BASE_DIR / "data"
 OUTPUT_DIR = BASE_DIR / "output"
-DOCS_DIR = BASE_DIR / "docs"
 
 SENSITIVE_WORDS = RES_DIR / "sensitive_words.txt"
 STOPWORDS = RES_DIR / "stopwords.txt"
@@ -18,6 +17,9 @@ CONFIG_FILE = DATA_DIR / "db_config.json"
 
 APP_NAME = "观澜·网络内容安全分析系统"
 APP_VERSION = "1.0.0"
+
+# 风险等级固定顺序（图表、筛选、导出共用，避免多处重复定义）
+LEVEL_ORDER = ["高", "中", "低", "无"]
 
 # 数据字段中文表头（数据库/CSV/Excel 导出共用，键为数据库字段名）
 FIELD_LABELS: dict[str, str] = {
