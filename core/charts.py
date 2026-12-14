@@ -1,4 +1,4 @@
-"""数据可视化：柱状图、饼图、高频词、词云、热力图。
+"""数据可视化：柱状图、饼图、高频词、词云、频道风险构成堆叠图。
 
 统一返回 matplotlib 的 Figure，界面可嵌入 Qt，也可直接另存为图片。
 """
@@ -83,18 +83,34 @@ def fig_channel_bar(rows: list[dict]) -> Figure:
 
 
 def fig_level_pie(rows: list[dict]) -> Figure:
-    fig = _new()
+    """风险等级环形图：小扇区不在图上堆文字，统一放右侧图例。"""
+    fig = _new(6.0, 3.8)
+    fig.subplots_adjust(left=0.02, right=0.64, top=0.88, bottom=0.08)
     counter = Counter((r.get("risk_level") or "无") for r in rows)
     data = [(lv, counter.get(lv, 0)) for lv in LEVEL_ORDER if counter.get(lv, 0)]
     if not data:
         return _empty(fig)
+    total = sum(v for _, v in data)
     ax = fig.add_subplot(111)
     colors = {"高": "#E24B4A", "中": "#EF9F27", "低": "#378ADD", "无": "#1D9E75"}
-    ax.pie([v for _, v in data], labels=[f"{k}风险\n{v}条" for k, v in data],
-           colors=[colors[k] for k, _ in data], autopct="%1.1f%%",
-           startangle=90, textprops={"fontsize": 9},
-           wedgeprops={"linewidth": 1, "edgecolor": "#ffffff"})
-    ax.set_title("风险等级分布", fontsize=12)
+    values = [v for _, v in data]
+
+    wedges, _, autotexts = ax.pie(
+        values,
+        colors=[colors[k] for k, _ in data],
+        startangle=90,
+        counterclock=False,
+        autopct=lambda pct: f"{pct:.1f}%" if pct >= 5 else "",
+        pctdistance=0.72,
+        wedgeprops={"width": 0.42, "linewidth": 1.2, "edgecolor": "#ffffff"},
+        textprops={"fontsize": 9, "color": "#ffffff", "fontweight": "bold"},
+    )
+    ax.text(0, 0, f"共 {total} 条", ha="center", va="center",
+            fontsize=10, color="#4E5969")
+    labels = [f"{lv}风险  {v}条（{v / total * 100:.1f}%）" for lv, v in data]
+    ax.legend(wedges, labels, loc="center left", bbox_to_anchor=(0.98, 0.5),
+              frameon=False, fontsize=9, handlelength=1.2, labelspacing=0.9)
+    ax.set_title("风险等级分布", fontsize=12, pad=12)
     return fig
 
 
@@ -186,33 +202,54 @@ def fig_wordcloud(rows: list[dict]) -> Figure:
     return fig
 
 
-def fig_heatmap(rows: list[dict]) -> Figure:
-    fig = _new(6.0, 3.8)
+def fig_channel_stack(rows: list[dict]) -> Figure:
+    """频道 × 风险等级构成：100% 堆叠条形图，避免绝对数量掩盖小类。"""
+    fig = _new(6.4, 4.2)
+    fig.subplots_adjust(left=0.16, right=0.98, top=0.82, bottom=0.13)
     channels = Counter((r.get("channel") or "未分类") for r in rows).most_common(8)
     if not channels:
         return _empty(fig)
-    chans = [c for c, _ in channels]
-    matrix = [[0] * len(LEVEL_ORDER) for _ in chans]
+    # barh 自下而上排列，反转后数量最多的频道在最上方
+    chans = [c for c, _ in channels][::-1]
     index = {c: i for i, c in enumerate(chans)}
+    counts = [[0] * len(LEVEL_ORDER) for _ in chans]
     for r in rows:
         ch = r.get("channel") or "未分类"
         lv = r.get("risk_level") or "无"
         if ch in index and lv in LEVEL_ORDER:
-            matrix[index[ch]][LEVEL_ORDER.index(lv)] += 1
+            counts[index[ch]][LEVEL_ORDER.index(lv)] += 1
+
+    totals = [sum(row) for row in counts]
+    pcts = [[(v / totals[i] * 100) if totals[i] else 0
+             for v in counts[i]] for i in range(len(chans))]
+    colors = {"高": "#E24B4A", "中": "#EF9F27", "低": "#378ADD", "无": "#1D9E75"}
+    text_colors = {"高": "#FFFFFF", "中": "#2C2C2A", "低": "#FFFFFF", "无": "#FFFFFF"}
 
     ax = fig.add_subplot(111)
-    im = ax.imshow(matrix, cmap="YlOrRd", aspect="auto")
-    ax.set_xticks(range(len(LEVEL_ORDER)))
-    ax.set_xticklabels([f"{lv}风险" for lv in LEVEL_ORDER], fontsize=9)
-    ax.set_yticks(range(len(chans)))
-    ax.set_yticklabels(chans, fontsize=9)
-    for i in range(len(chans)):
-        for j in range(len(LEVEL_ORDER)):
-            v = matrix[i][j]
-            ax.text(j, i, str(v), ha="center", va="center", fontsize=9,
-                    color="#ffffff" if v > max(max(row) for row in matrix) * 0.6 else "#2C2C2A")
-    ax.set_title("频道 × 风险等级 分布", fontsize=12)
-    fig.colorbar(im, ax=ax, fraction=0.035, pad=0.03)
+    left = [0.0] * len(chans)
+    for j, lv in enumerate(LEVEL_ORDER):
+        vals = [pcts[i][j] for i in range(len(chans))]
+        bars = ax.barh(chans, vals, left=left, height=0.62,
+                       color=colors[lv], label=f"{lv}风险")
+        for i, (bar, val) in enumerate(zip(bars, vals)):
+            if val >= 8:
+                x = left[i] + val / 2
+                ax.text(x, bar.get_y() + bar.get_height() / 2,
+                        f"{counts[i][j]}条\n{val:.0f}%",
+                        ha="center", va="center", fontsize=8,
+                        color=text_colors[lv], fontweight="bold")
+        left = [left[i] + vals[i] for i in range(len(chans))]
+
+    ax.set_xlim(0, 100)
+    ax.set_xticks([0, 25, 50, 75, 100])
+    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], fontsize=9)
+    ax.set_xlabel("频道内风险构成", fontsize=9)
+    ax.tick_params(axis="y", labelsize=9)
+    ax.set_title("频道 × 风险等级 构成", fontsize=12, pad=34)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.14),
+              ncol=4, frameon=False, fontsize=9, handlelength=1.2)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
     return fig
 
 
@@ -221,5 +258,5 @@ CHARTS = {
     "level": ("风险等级", fig_level_pie),
     "words": ("高频词", fig_top_words),
     "wordcloud": ("词云", fig_wordcloud),
-    "heatmap": ("热力图", fig_heatmap),
+    "channel_stack": ("频道风险构成", fig_channel_stack),
 }

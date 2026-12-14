@@ -1,7 +1,7 @@
 """无界面导出五张图表 PNG（与界面"导出图表"按钮同一实现）。
 
 用法（项目根目录）：python tools/export_charts.py
-输出：output/charts/ 下五张 200 DPI PNG（频道分布/风险等级/高频词/词云/热力图）
+输出：output/charts/ 下五张 200 DPI PNG（频道分布/风险等级/高频词/词云/频道风险构成）
 """
 
 from __future__ import annotations
