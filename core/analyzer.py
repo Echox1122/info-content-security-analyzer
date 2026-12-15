@@ -27,9 +27,10 @@ LEVEL_DEFAULT = "无"
 # 这样单类 3 个敏感词或"身份证+银行卡"组合能落到高危区间。
 RAW_FULL_SCORE = 30
 
-# 报道/执法语境标记：出现这些词时，招揽交易类违规词多为客观报道而非宣扬，不计分。
+# 报道/执法/司法语境标记：出现这些词时，招揽交易类违规词多为客观报道而非宣扬，不计分。
 REPORT_CONTEXT = re.compile(
-    r"警方|公安|抓获|破获|查处|打击|侦破|宣判|判刑|检察院|法院|依法|嫌疑人|"
+    r"警方|公安|民警|抓获|落网|破获|查获|查处|打击|侦破|宣判|判刑|判处|判决|获刑|"
+    r"庭审|开庭|审理|起诉|公诉|批捕|刑拘|检察院|法院|依法|嫌疑人|嫌犯|犯罪嫌疑|"
     r"专项行动|专项整治|案件"
 )
 
@@ -186,9 +187,11 @@ def _effective_words(words: list[str], content: str,
         if not positions:
             continue
         for pos in positions:
-            # 只校验起点：jieba 会把"杀猪盘话术"切碎，要求终点也落边界会误伤合规词；
-            # "红色情景剧"里"色情"起于"红色"内部，起点不在边界 → 判为跨词误配。
-            if bounds is not None and pos not in bounds:
+            # 起止至少一端落在分词边界上即视为有效命中：只校验起点会把
+            # "看成人视频"（jieba 切成 看成人/视频）里的"成人视频"误当跨词误配；
+            # 而"红色情景剧"（红色/情景/剧）里的"色情"两端都不在边界 → 误配。
+            end = pos + len(word)
+            if bounds is not None and pos not in bounds and end not in bounds:
                 continue
             neg_window = content[max(0, pos - WINDOW): pos + len(word) + WINDOW]
             ctx_window = content[max(0, pos - CTX_WINDOW): pos + len(word) + CTX_WINDOW]

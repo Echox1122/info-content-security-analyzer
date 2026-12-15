@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -39,7 +40,7 @@ class CollectPage(QWidget):
         super().__init__(parent)
         self.ctx = ctx
         self.worker: Worker | None = None
-        self._title_only = 0
+        self._attempted = 0
 
         root = QVBoxLayout(self)
         root.setContentsMargins(28, 24, 28, 24)
@@ -373,7 +374,7 @@ class CollectPage(QWidget):
             self.status.setText("请先填写列表页地址（需以 http/https 开头）")
             return
 
-        self._title_only = 0
+        self._attempted = 0
         self._skipped_urls = 0
         self._hint_logged = False
 
@@ -406,6 +407,12 @@ class CollectPage(QWidget):
 
         def on_progress(done: int, total: int, msg: str) -> None:
             pct = int(done / total * 100) if total else 0
+            # 记录"计划抓取的篇数"：汇总消息里带有已解析条数 / 本次抓取篇数，
+            # 完成后与实际取到正文的条数相减，就能提示有多少空正文页被跳过。
+            m = (re.search(r"已解析 (\d+) 条新闻链接", msg)
+                 or re.search(r"本次抓取 (\d+) 篇正文", msg))
+            if m:
+                self._attempted = int(m.group(1))
             report(pct, msg)
 
         known = self._known_urls()
@@ -426,6 +433,7 @@ class CollectPage(QWidget):
                 fresh = fresh[:cap]
             recs = []
             total = len(fresh)
+            self._attempted = total
             if self._skipped_urls:
                 on_progress(0, max(total, 1),
                             f"跳过库内已有链接 {self._skipped_urls} 个，剩余 {total} 篇待抓取")
@@ -444,13 +452,6 @@ class CollectPage(QWidget):
         else:
             recs = self.ctx.collector.import_file(self.file_path.text().strip(),
                                                  progress=on_progress)
-
-        if mode in (MODE_URL, MODE_LIST):
-            # 供 _on_done 提示用：正文与标题相同说明页面没抽到正文（多为 JS 渲染）
-            self._title_only = sum(
-                1 for r in recs
-                if (r.get("raw_text") or "").strip() == (r.get("title") or "").strip()
-            )
 
         if not recs:
             return 0, 0
@@ -480,12 +481,17 @@ class CollectPage(QWidget):
         self.log.log(f"采集完成：获取 {crawled} 条，去重后新增 {inserted} 条")
         if self._skipped_urls:
             self.log.log(f"增量跳过：{self._skipped_urls} 个链接已在库（按来源 URL）")
-        if self.mode.currentIndex() in (MODE_URL, MODE_LIST) and self._title_only:
+        dropped = max(0, self._attempted - crawled)
+        if self.mode.currentIndex() in (MODE_NEWS, MODE_URL, MODE_LIST) and dropped:
             self.log.log(
-                f"提示：其中 {self._title_only} 条只取到标题、正文为空——"
-                "该页面可能由脚本动态渲染（如微博、抖音），"
-                "请改用新闻正文页链接，或把内容存为 txt/csv 后走本地文件导入。"
+                f"跳过 {dropped} 篇：未抽取到正文（可能是视频/图集页，或页面由脚本动态渲染），"
+                "已不再用标题兜底入库。"
             )
+            if not crawled:
+                self.log.log(
+                    "提示：本次未取到有效正文——微博、抖音等页面需登录或脚本渲染，"
+                    "请改用可静态访问的新闻正文页链接，或把内容存为 txt/csv 后走本地文件导入。"
+                )
         self.status.setText(f"完成 · 新增 {inserted} 条")
         if inserted:
             self.changed.emit()

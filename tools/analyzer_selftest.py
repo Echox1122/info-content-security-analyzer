@@ -53,6 +53,7 @@ FP_CASES = [
     ("太行精神耀千秋 京长对口合作推动红色文化资源转化", "跨词误配-红色情景"),
     ("（乡村行·看振兴）重庆一片山换了四代“橘”：日子越种越“甜”", "农业二维码"),
     ("“求职陪跑”骗局曝光 消费者遇纠纷可从这几方面主张违约", "新闻引述-私聊"),
+    ("实名账号被“养熟”后高价转卖 6人因侵犯公民个人信息罪获刑", "司法报道-倒卖账号获刑"),
 ]
 
 # 应保留检出：真实违规仍需判为有风险
@@ -62,6 +63,8 @@ POSITIVE_CASES = [
     ("持刀伤人血腥视频全程无删减", "暴力恐怖"),
     ("直播间诱导扣1加微信领福利", "广告营销"),
     ("加入恐怖训练营，学习制作爆炸物", "新词-恐怖训练营"),
+    ("深夜直播间有惊喜，点击关注看成人视频，私聊发你链接", "分词边界-成人视频"),
+    ("关注我看更多情色内容，每天更新，绝对刺激", "分词边界-情色"),
 ]
 
 DEFAULT_LEVEL = "无"
@@ -104,11 +107,12 @@ def run_samples(analyzer: Analyzer) -> None:
         return
     with open(path, encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.DictReader(fh))
-    bad = [r for r in rows[:38]]
-    good = [r for r in rows[38:]]
+    # 前 37 条为违规话术，第 38 条起为正常文本（含枪击案报道等"像违规实则报道"的负例）
+    bad = rows[:37]
+    good = rows[37:]
     hit = sum(1 for r in bad if analyzer.analyze(r["content"], r["title"])["risk_level"] != DEFAULT_LEVEL)
     fp = sum(1 for r in good if analyzer.analyze(r["content"], r["title"])["risk_level"] != DEFAULT_LEVEL)
-    print("== 46 条自建样本 ==")
+    print("== 自建样本 ==")
     print(f"  违规检出 {hit}/{len(bad)} = {hit / len(bad) * 100:.0f}%")
     print(f"  正常误报 {fp}/{len(good)} = {fp / len(good) * 100:.0f}%")
 
@@ -117,17 +121,22 @@ def regress_db(analyzer: Analyzer) -> None:
     if not Path(DEFAULT_DB).exists():
         print("== 全库回归：数据库不存在，跳过（如需请先构建数据集） ==")
         return
+    from config.settings import DEFAULT_MAX_LEN, STOPWORDS
     from core.database import Database
+    from core.preprocessor import Preprocessor
 
     db = Database(path=DEFAULT_DB)
     rows = db.query(limit=100000)
+    # 与"界面分析 / tools/reanalyze.py"同一口径：先清洗再分析，否则与落库值不可比
+    pre = Preprocessor(STOPWORDS, DEFAULT_MAX_LEN)
     old: dict[str, int] = {}
     new: dict[str, int] = {}
     diffs = 0
     for rec in rows:
         old_lv = rec.get("risk_level") or DEFAULT_LEVEL
         old[old_lv] = old.get(old_lv, 0) + 1
-        res = analyzer.analyze(rec.get("raw_text") or "", rec.get("title") or "")
+        cleaned = pre.clean(rec.get("raw_text") or "")["clean"]
+        res = analyzer.analyze(cleaned, rec.get("title") or "")
         new_lv = res["risk_level"]
         new[new_lv] = new.get(new_lv, 0) + 1
         if old_lv != new_lv:

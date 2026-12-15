@@ -8,8 +8,8 @@ import time
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QGridLayout,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-                               QPushButton, QSpinBox, QStackedWidget,
-                               QVBoxLayout, QWidget)
+                               QPushButton, QSizePolicy, QSpinBox,
+                               QStackedWidget, QVBoxLayout, QWidget)
 
 from config.settings import CONFIG_FILE, DEFAULT_DB, OUTPUT_DIR
 from core.database import Database
@@ -148,6 +148,8 @@ class DatabasePage(QWidget):
         lay.addWidget(btn)
         tip = QLabel("SQLite 免账号登录，文件路径即为连接串")
         tip.setObjectName("Hint")
+        # 固定为自身宽度，避免被左侧长路径输入框挤压导致末尾文字被裁切
+        tip.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
         lay.addWidget(tip)
         return box
 

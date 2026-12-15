@@ -167,8 +167,10 @@ class Collector:
         title, body = self.extract_article(html_text)
         if not title and not body:
             return None
-        if not body:
-            body = title
+        # 视频/图集等页面只有标题与播放器、无正文，不再用标题兜底：
+        # 否则会产出 raw_text == title 的空壳记录，占用条数却无可分析内容。
+        if not body or body.strip() == title.strip():
+            return None
         # 二次编码等无法修复的乱码直接丢弃，避免脏数据入库污染分析与展示
         if self._latin_garbage_ratio(title) > 0.05 or self._latin_garbage_ratio(body) > 0.05:
             return None
@@ -243,11 +245,9 @@ class Collector:
                 except Exception:
                     rec = None
                 if rec is None:
-                    # 正文抓取失败或乱码丢弃：跳过。列表页标题同源也可能乱码，
+                    # 正文抓取失败、乱码或只有标题无正文：跳过。列表页标题同源也可能乱码，
                     # 不应作为兜底数据入库。
                     continue
-                if not rec["raw_text"]:
-                    rec["raw_text"] = meta["title"]
                 rec["channel"] = rec.get("channel") or meta["channel"]
                 records.append(rec)
                 if progress and (done % 10 == 0 or done == len(metas)):
