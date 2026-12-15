@@ -14,7 +14,7 @@
 |---|---|---|
 | 网络数据获取 | 滚动新闻列表页批量抓取（请求头伪装、限速、失败重试）、单网页抓取（支持多链接）、通用列表页批量（启发式抽取文章链接）、本地 txt/csv/json/jsonl 导入；内置 5 个常用来源预设；自动标注来源 URL/文件名 + 时间戳；MD5 指纹去重 | `core/collector.py` `ui/page_collect.py` |
 | 文本信息预处理 | HTML 标签清洗、NFKC 规范化、零宽/控制符/表情噪声过滤、长度截断、jieba 分词、停用词过滤；各步字数中间结果可对照 | `core/preprocessor.py` |
-| 数据分析 | 7 类 174 词分级词库 + 5 类正则（身份证/银行卡/手机号/社交账号/外链）+ 加权评分 + 情感倾向；变体归一化（谐音/繁简/分隔符/拼音缩写）+ 上下文白名单与否定语境抑制误报；输出类别、分值、等级、命中词与判定依据 | `core/analyzer.py` |
+| 数据分析 | 7 类 174 词分级词库 + 5 类正则（身份证/银行卡/手机号/社交账号/外链）+ 加权评分 + 情感倾向；变体归一化（谐音/繁简/分隔符/拼音缩写）+ 上下文白名单/否定语境 + 跨词误配过滤 + 事件报道豁免抑制误报；输出类别、分值、等级、命中词与判定依据 | `core/analyzer.py` |
 | 数据可视化 | 频道分布柱状图、风险等级环形图（图例标注避免重叠）、高频词条形图、词云、频道×等级 100% 堆叠构成图；支持导出 PNG | `core/charts.py` |
 | 数据库链接存取 | SQLite 默认（已实测）+ MySQL 可选分支（代码就绪，需装 pymysql，演示以 SQLite 为准）；连接配置/登录界面、建表、写入、条件查询、按类型+范围导出 CSV/Excel、按条件清理并自动备份 | `core/database.py` `ui/page_database.py` `ui/record_filter.py` |
 | 可视化界面与交互 | 主界面 / 采集交互 / 输入输出 / 图表展示 / 数据库配置 五类界面齐备；概览页提供清理数据入口 | `ui/` |
@@ -52,6 +52,7 @@
 │   └── samples/演示样本.csv 46 条测试语料（各类违规样本）
 ├── tools/gen_stats.py          按当前库生成 README / 说明书的统计区块
 ├── tools/renumber_ids.py       主键整理（稀疏 id → 1..N，自动备份）
+├── tools/reanalyze.py          按当前词库重判全库（预览/--apply，自动备份）
 ├── tools/build_dataset.py      一键构建演示数据集
 ├── tools/clean_garbled_final.py  二次编码乱码彻底清洗
 ├── tools/replenish_dataset.py    清洗后重新抓数补齐
@@ -85,6 +86,8 @@ python tools/build_dataset.py --reset --pages 5
 ```
 
 该命令抓取 5 页滚动新闻 + 导入 46 条测试样本，完成预处理与分析后入库，并导出 CSV。若清洗乱码后需要补数，用 `python tools/replenish_dataset.py --target 500`。采集或清理数据后，运行 `python tools/gen_stats.py --write` 会把最新统计写回 README 与系统说明书的统计区块（数字不必手改）。
+
+> 调整词库/规则后，用 `python tools/reanalyze.py --apply` 按当前规则重判全库（默认只预览落库 vs 重算口径；写前自动备份）。
 
 ## 四、使用流程
 

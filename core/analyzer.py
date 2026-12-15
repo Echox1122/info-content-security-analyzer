@@ -7,6 +7,10 @@
   1) 变体归一化：谐音 / 繁简形近 / 词内分隔符插入 / 拼音缩写；
   2) 误报抑制：易误伤短词的上下文白名单 + 否定/防范语境豁免；
   3) 报道语境分级：招揽交易类豁免，暴力描述类仍计分，避免整条一刀切。
+  4) 跨词误配过滤（2026-12-15）：命中词须落在 jieba 分词边界上，
+     拦截"红色情景剧"里的"色情"这类跨词碰巧匹配；
+  5) 事件/司法报道豁免（2026-12-15）：枪击、爆炸物、故意杀人等在事故、
+     庭审、警情通报表述中不计分（传播/教唆类词如血腥视频、自制炸弹仍计分）。
 """
 
 from __future__ import annotations
@@ -39,6 +43,21 @@ CONTEXT_EXEMPT_CATEGORIES = {
 # 豁免；“行为描述/传播细节”（砍杀、血腥、自制炸弹等）仍计分。
 REPORT_EXEMPT_WORDS = {
     "恐怖分子", "极端组织", "恐怖袭击", "涉恐", "暴恐", "极端主义", "恐怖视频",
+}
+
+# 事件/司法报道语境：事故、警情通报、庭审判决等客观叙述信号。
+# 与 REPORT_CONTEXT（执法行动）分开判断，仅用于暴力恐怖类"事件本体词"豁免，
+# 避免"事故""通报"这类常见词把广告营销等其他类别一并豁免掉。
+INCIDENT_REPORT = re.compile(
+    r"事故|遇难|受伤|死亡|遇害|伤亡|失联|通报|回应|核查|救援|搜救|"
+    r"庭审|开庭|审理|获刑|判处|判决|宣判|起诉|警方|公安|嫌疑人|嫌犯|抓获|破获|"
+    r"案件|事件|报道|记者"
+)
+
+# 暴力恐怖类中的"事件/案件称述词"：只有在事件报道/司法语境下才豁免；
+# 传播、教唆、教程类词（血腥、砍杀、自制炸弹、持刀伤人、恐怖视频等）始终计分。
+INCIDENT_EXEMPT_WORDS = {
+    "枪击", "爆炸物", "故意杀人", "寻衅滋事", "聚众斗殴",
 }
 
 # 证件号类正则的“动作语境门”：新闻正常提及号码不算风险，
@@ -98,23 +117,31 @@ WINDOW = 8
 CTX_WINDOW = 24
 
 
+def _apply_variant_map(text: str, applied: list[str]) -> str:
+    for src, dst in VARIANT_MAP.items():
+        if src != dst and src in text:
+            text = text.replace(src, dst)
+            tag = f"{src}→{dst}"
+            if tag not in applied:
+                applied.append(tag)
+    return text
+
+
 def normalize_variants_ex(text: str) -> tuple[str, list[str]]:
-    """全角转半角 + 繁简 + 谐音替换 + 去词内分隔符，返回 (文本, 应用记录)。"""
+    """全角转半角 + 繁简 + 谐音替换 + 去词内分隔符 + 再次谐音替换。"""
     applied: list[str] = []
     text = unicodedata.normalize("NFKC", text or "")
     for src, dst in TRAD_MAP.items():
         if src in text:
             text = text.replace(src, dst)
-    for src, dst in VARIANT_MAP.items():
-        if src != dst and src in text:
-            text = text.replace(src, dst)
-            applied.append(f"{src}→{dst}")
+    text = _apply_variant_map(text, applied)
     # 去掉汉字之间的分隔符与空格，破解"微*信""赌 博""刷|单"这类拆字规避
     cleaned = re.sub(
         r"(?<=[\u4e00-\u9fff])[\s*\-_·.·|/\\~]+(?=[\u4e00-\u9fff])", "", text)
     if cleaned != text:
         applied.append("去除词内分隔符")
-        text = cleaned
+        # 拆字常与谐音叠加（如“薇 信”），去分隔符后再跑一遍变体表才能命中
+        text = _apply_variant_map(cleaned, applied)
     return text, applied
 
 
@@ -128,8 +155,29 @@ def _exempt_hit(word: str, neg_window: str, ctx_window: str) -> bool:
     return False
 
 
-def _effective_words(words: list[str], content: str) -> list[str]:
-    """返回真正计分的命中词：只要存在一次未被豁免的出现，该词即计分。"""
+def _token_boundaries(text: str) -> set[int] | None:
+    """jieba 分词边界位置集合（0 与每个词的结束下标）。
+
+    命中词起止都落在边界上才视为独立词，用于拦截跨词误配：
+    如"红色情景剧"分为 红色/情景/剧，"色情"起于"红色"内部 → 判为误配。
+    分词失败或长度对不上时返回 None，调用方跳过该校验（保守，不丢召回）。
+    """
+    try:
+        import jieba
+
+        bounds = {0}
+        pos = 0
+        for tok in jieba.lcut(text):
+            pos += len(tok)
+            bounds.add(pos)
+        return bounds if pos == len(text) else None
+    except Exception:
+        return None
+
+
+def _effective_words(words: list[str], content: str,
+                     bounds: set[int] | None = None) -> list[str]:
+    """返回真正计分的命中词：只要存在一次未被豁免且非跨词误配的出现，该词即计分。"""
     effective: list[str] = []
     for word in words:
         if not word:
@@ -138,6 +186,10 @@ def _effective_words(words: list[str], content: str) -> list[str]:
         if not positions:
             continue
         for pos in positions:
+            # 只校验起点：jieba 会把"杀猪盘话术"切碎，要求终点也落边界会误伤合规词；
+            # "红色情景剧"里"色情"起于"红色"内部，起点不在边界 → 判为跨词误配。
+            if bounds is not None and pos not in bounds:
+                continue
             neg_window = content[max(0, pos - WINDOW): pos + len(word) + WINDOW]
             ctx_window = content[max(0, pos - CTX_WINDOW): pos + len(word) + CTX_WINDOW]
             if not _exempt_hit(word, neg_window, ctx_window):
@@ -200,9 +252,12 @@ class Analyzer:
             reasons.append(f"变体归一化 {len(unique)} 处：{'、'.join(unique)}")
 
         is_report = bool(REPORT_CONTEXT.search(content))
+        is_incident = bool(INCIDENT_REPORT.search(content))
         if is_report:
             reasons.append(
                 "检测到执法/报道语境：招揽交易类词按客观报道豁免，暴力描述类仍计分")
+        bounds: set[int] | None = None
+        bounds_checked = False
 
         for name, item in self.lexicon.items():
             if is_report and name in CONTEXT_EXEMPT_CATEGORIES:
@@ -212,18 +267,26 @@ class Analyzer:
                         f"命中「{name}」类词 {'、'.join(reported[:3])}，"
                         "但处于执法/报道语境，按客观报道豁免")
                 continue
-            hits = _effective_words(item["words"], content)
-            if is_report and name == "暴力恐怖":
-                exempted = [w for w in hits if w in REPORT_EXEMPT_WORDS]
+            if not bounds_checked:
+                bounds = _token_boundaries(content)
+                bounds_checked = True
+            hits = _effective_words(item["words"], content, bounds)
+            if name == "暴力恐怖" and (is_report or is_incident):
+                exempt = set(INCIDENT_EXEMPT_WORDS)
+                if is_report:
+                    exempt |= REPORT_EXEMPT_WORDS
+                exempted = [w for w in hits if w in exempt]
                 if exempted:
                     reasons.append(
-                        f"「暴力恐怖」类 {'、'.join(exempted[:3])} 属报道中的指称/组织名，豁免")
-                hits = [w for w in hits if w not in REPORT_EXEMPT_WORDS]
+                        f"「暴力恐怖」类 {'、'.join(exempted[:3])} "
+                        "属报道/事件通报中的客观称述（非传播教唆），豁免")
+                hits = [w for w in hits if w not in exempt]
             raw_hits = [w for w in item["words"] if w and w in content]
             dropped = [w for w in raw_hits if w not in hits]
             if dropped:
                 reasons.append(
-                    f"「{name}」类 {'、'.join(dropped[:3])} 因否定/科普/报道语境或白名单豁免，不计分")
+                    f"「{name}」类 {'、'.join(dropped[:3])} 因否定/科普/报道语境、"
+                    "白名单或跨词误配豁免，不计分")
             if not hits:
                 continue
             # 同一类别最多累计 3 个词，避免长文本单类刷分
