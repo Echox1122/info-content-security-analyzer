@@ -13,6 +13,17 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame,
 from ui.page_home import page_header
 from ui.widgets import LogPanel, Worker
 
+# 常用来源预设：一键切模式并填好地址。只收录"静态页面可取到文章链接"的站点，
+# 微博热搜会跳转 Sina Visitor System（需登录），故意不放进来，避免采一堆空壳。
+PRESETS = [
+    ("中国新闻网 · 滚动新闻（按页批量）", {"mode": 0, "pages": 5}),
+    ("中国新闻网 · 滚动列表（通用模式）",
+     {"mode": 3, "url": "https://www.chinanews.com.cn/scroll-news/news1.html", "limit": 10}),
+    ("新华网 · 时政列表", {"mode": 3, "url": "https://www.news.cn/politics/", "limit": 10}),
+    ("央视网 · 新闻频道", {"mode": 3, "url": "https://news.cctv.com/", "limit": 3}),
+    ("澎湃新闻 · 要闻", {"mode": 3, "url": "https://www.thepaper.cn/", "limit": 8}),
+]
+
 
 class CollectPage(QWidget):
     changed = Signal()
@@ -38,17 +49,36 @@ class CollectPage(QWidget):
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(12)
 
-        grid.addWidget(QLabel("采集方式"), 0, 0)
+        top = QWidget()
+        top_lay = QHBoxLayout(top)
+        top_lay.setContentsMargins(0, 0, 0, 0)
+        top_lay.setSpacing(12)
+        top_lay.addWidget(QLabel("采集方式"))
         self.mode = QComboBox()
-        self.mode.addItems(["滚动新闻批量抓取（公开网页）", "单个网页抓取", "本地文件批量导入"])
-        self.mode.setFixedWidth(300)
+        self.mode.addItems(["滚动新闻批量抓取（公开网页）", "单个网页抓取",
+                            "本地文件批量导入", "通用列表页批量（实验）"])
+        self.mode.setFixedWidth(268)
         self.mode.currentIndexChanged.connect(self._switch_mode)
-        grid.addWidget(self.mode, 0, 1)
+        top_lay.addWidget(self.mode)
+        top_lay.addSpacing(6)
+        top_lay.addWidget(QLabel("常用来源"))
+        self.preset = QComboBox()
+        self.preset.setMinimumWidth(330)
+        self.preset.addItem("自定义（不改动参数）", None)
+        for name, cfg in PRESETS:
+            self.preset.addItem(name, cfg)
+        self.preset.setToolTip("选择后自动切换采集方式并填好地址；"
+                               "微博/抖音需登录或脚本渲染，无法直采，见来源说明")
+        self.preset.currentIndexChanged.connect(self._apply_preset)
+        top_lay.addWidget(self.preset)
+        top_lay.addStretch(1)
+        grid.addWidget(top, 0, 0, 1, 3)
 
         self.stack = QStackedWidget()
         self.stack.addWidget(self._build_news_options())
         self.stack.addWidget(self._build_url_options())
         self.stack.addWidget(self._build_file_options())
+        self.stack.addWidget(self._build_generic_options())
         grid.addWidget(self.stack, 1, 0, 1, 3)
 
         source_card = QFrame()
@@ -196,6 +226,47 @@ class CollectPage(QWidget):
                 out.append(u)
         return out[:20]
 
+    def _build_generic_options(self) -> QWidget:
+        box = QWidget()
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(10)
+        lay.addWidget(QLabel("列表页地址"))
+        self.list_url = QLineEdit()
+        self.list_url.setPlaceholderText(
+            "https://www.news.cn/politics/（服务端渲染的新闻列表页）")
+        self.list_url.textChanged.connect(self._update_source_info)
+        lay.addWidget(self.list_url, 1)
+        lay.addWidget(QLabel("条数上限"))
+        self.list_limit = QSpinBox()
+        self.list_limit.setRange(1, 60)
+        self.list_limit.setValue(10)
+        self.list_limit.setSuffix(" 篇")
+        self.list_limit.setMinimumWidth(92)
+        self.list_limit.setToolTip("本次最多抓取多少篇正文，候选链接按\"像文章\"程度排序后截取")
+        lay.addWidget(self.list_limit)
+        return box
+
+    def _apply_preset(self, index: int) -> None:
+        cfg = self.preset.itemData(index)
+        if not cfg:
+            return
+        mode = cfg.get("mode")
+        if mode is not None:
+            self.mode.setCurrentIndex(mode)
+        if "url" in cfg:
+            if mode == 3:
+                self.list_url.setText(cfg["url"])
+            else:
+                self.url.setPlainText(cfg["url"])
+        if "pages" in cfg:
+            self.pages.setValue(cfg["pages"])
+        if "limit" in cfg:
+            target = self.list_limit if mode == 3 else self.limit
+            target.setValue(cfg["limit"])
+        self.log.log(f"已应用常用来源：{self.preset.currentText()}")
+        self._update_source_info()
+
     def _browse(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "选择数据文件", str(Path.home()),
@@ -207,7 +278,7 @@ class CollectPage(QWidget):
         self.stack.setCurrentIndex(index)
         self._update_source_info()
         self.log.log(["切换到：滚动新闻批量抓取", "切换到：单个网页抓取",
-                      "切换到：本地文件导入"][index])
+                      "切换到：本地文件导入", "切换到：通用列表页批量"][index])
 
     def _update_source_info(self) -> None:
         """按当前采集方式显示来源 URL / 文件名、标注字段与去重依据。"""
@@ -237,6 +308,18 @@ class CollectPage(QWidget):
                 "遵守站点 robots 与服务条款；本系统不绕过任何登录或访问控制。<br>"
                 "<b>注意：</b>仅能抽取静态 HTML 中的正文；微博/抖音等由脚本渲染的页面"
                 "通常只能取到标题，建议改用新闻正文页或本地文件导入。<br>"
+                f"<b>标注与去重：</b>{common}"
+            )
+        elif index == 3:
+            url = self.list_url.text().strip() or "（尚未填写）"
+            text = (
+                f"<b>列表页地址：</b>{url}<br>"
+                "<b>抽取方式：</b>通用启发式——取标题 8–60 字、同站、带日期或 article 特征的链接，"
+                "排除导航/登录/下载类锚文本，按“像文章”程度排序后截取前 "
+                f"{self.list_limit.value()} 篇，逐篇抓正文并二次剔除空正文。<br>"
+                "<b>适用范围：</b>服务端渲染的新闻列表页（新华网、央视网、澎湃、中新网实测可取）；"
+                "微博热搜会跳转 Sina Visitor System（需登录）、抖音/小红书靠脚本渲染，"
+                "均拿不到文章链接，请把正文另存为 txt/csv 后走本地导入。<br>"
                 f"<b>标注与去重：</b>{common}"
             )
         else:
@@ -273,6 +356,9 @@ class CollectPage(QWidget):
         if mode == 2 and not self.file_path.text().strip():
             self.status.setText("请先选择文件")
             return
+        if mode == 3 and not self.list_url.text().strip():
+            self.status.setText("请先填写列表页地址（需以 http/https 开头）")
+            return
 
         self.btn_start.setEnabled(False)
         self.progress.setValue(0)
@@ -285,6 +371,9 @@ class CollectPage(QWidget):
             cap = self.url_limit.value() or len(urls)
             source = f"网页 {urls[0]}" + (f" 等 {len(urls)} 个链接（本次最多 {cap} 篇）"
                                           if len(urls) > 1 else "")
+        elif mode == 3:
+            source = (f"列表页 {self.list_url.text().strip()}"
+                      f"（最多 {self.list_limit.value()} 篇）")
         else:
             source = f"本地文件 {Path(self.file_path.text().strip()).name}"
         self.log.log(f"采集来源：{source}")
@@ -302,6 +391,7 @@ class CollectPage(QWidget):
             pct = int(done / total * 100) if total else 0
             report(pct, msg)
 
+        self._title_only = 0
         if mode == 0:
             recs = self.ctx.collector.crawl_news(
                 pages=self.pages.value(),
@@ -321,14 +411,22 @@ class CollectPage(QWidget):
                 if rec:
                     recs.append(rec)
                 on_progress(i, total, f"已抓取 {i}/{total} 篇")
+        elif mode == 3:
+            recs = self.ctx.collector.crawl_generic_list(
+                self.list_url.text().strip(),
+                limit=self.list_limit.value(),
+                progress=on_progress,
+            )
+        else:
+            recs = self.ctx.collector.import_file(self.file_path.text().strip(),
+                                                 progress=on_progress)
+
+        if mode in (1, 3):
             # 供 _on_done 提示用：正文与标题相同说明页面没抽到正文（多为 JS 渲染）
             self._title_only = sum(
                 1 for r in recs
                 if (r.get("raw_text") or "").strip() == (r.get("title") or "").strip()
             )
-        else:
-            recs = self.ctx.collector.import_file(self.file_path.text().strip(),
-                                                 progress=on_progress)
 
         if not recs:
             return 0, 0
@@ -345,7 +443,7 @@ class CollectPage(QWidget):
         self.progress.setValue(100)
         self.btn_start.setEnabled(True)
         self.log.log(f"采集完成：获取 {crawled} 条，去重后新增 {inserted} 条")
-        if self.mode.currentIndex() == 1 and self._title_only:
+        if self.mode.currentIndex() in (1, 3) and self._title_only:
             self.log.log(
                 f"提示：其中 {self._title_only} 条只取到标题、正文为空——"
                 "该页面可能由脚本动态渲染（如微博、抖音），"

@@ -27,6 +27,14 @@ NEWS_LIST = NEWS_BASE + "/scroll-news/news{p}.html"
 
 _TAIL = re.compile(r"【编辑[:：].*?】|责任编辑[:：].*$|\(完\)$")
 
+# 通用列表页的链接筛选：排除导航/登录/下载类锚文本，优先收录像文章的地址
+_NAV_WORDS = re.compile(
+    r"登录|注册|首页|返回|更多|下载|客户端|APP|关于我们|联系我们|版权|广告|招聘|"
+    r"English|无障碍|举报|隐私|协议|微博|微信|邮箱|订阅|RSS|网站地图")
+_ARTICLE_HINT = re.compile(
+    r"newsDetail|/comments/|/article|/content|/news/|/detail|\.s?html?$", re.I)
+_NON_ARTICLE = re.compile(r"\.(jpe?g|png|gif|bmp|svg|pdf|zip|rar|mp4|mp3|css|js|ico)$", re.I)
+
 # 来源名称展示：限定内置站点用中文名，其余站点直接显示域名，
 # 避免任意网页都被标成"中国新闻网"导致来源标注失真。
 _SOURCE_LABELS = {"chinanews.com.cn": "中国新闻网", "chinanews.com": "中国新闻网"}
@@ -236,6 +244,88 @@ class Collector:
                 rec["channel"] = rec.get("channel") or meta["channel"]
                 records.append(rec)
                 if progress and (done % 10 == 0 or done == len(metas)):
+                    progress(done, len(metas), f"已抓取正文 {done}/{len(metas)} 条")
+        return records
+
+    # ------------------------------------------------------------ 通用列表页
+    def _list_candidates(self, html_text: str, base_url: str,
+                         max_items: int = 200) -> list[dict]:
+        """从列表页挑出"像文章"的同站链接。
+
+        不做站点专用选择器，靠三条通用判据：标题长度像新闻、链接带日期或
+        article 特征、排除导航/登录/下载类文字。分数高的优先，最多保留
+        max_items 个候选，交给正文抓取阶段再筛一次。
+        """
+        soup = BeautifulSoup(html_text, "lxml")
+        host = urlparse(base_url).netloc
+        seen: set[str] = set()
+        scored: list[tuple[int, str, str]] = []
+        for a in soup.find_all("a", href=True):
+            title = a.get_text(" ", strip=True)
+            if not (8 <= len(title) <= 60) or _NAV_WORDS.search(title):
+                continue
+            href = urljoin(base_url, a["href"])
+            parsed = urlparse(href)
+            if parsed.netloc != host or href in seen:
+                continue
+            if parsed.path in ("", "/") or _NON_ARTICLE.search(parsed.path):
+                continue
+            seen.add(href)
+            score = 0
+            if _ARTICLE_HINT.search(href):
+                score += 3
+            if re.search(r"\d{4}", parsed.path):
+                score += 2
+            if len(title) >= 12:
+                score += 1
+            scored.append((score, title, href))
+        scored.sort(key=lambda x: (-x[0], -len(x[1])))
+        return [{"title": t, "url": u, "channel": ""} for _, t, u in scored[:max_items]]
+
+    def crawl_generic_list(self, url: str, limit: int = 10,
+                          fetch_body: bool = True,
+                          progress: Callable[[int, int, str], None] | None = None
+                          ) -> list[dict]:
+        """通用列表页批量采集：解析列表页候选链接，再逐篇抓正文。
+
+        适用于服务端渲染的新闻列表页（新华网、央视网、澎湃、中新网等）；
+        微博/抖音这类需要登录或脚本渲染的页面拿不到链接，会在界面提示改用
+        本地文件导入。
+        """
+        html_text = self.fetch(url)
+        if not html_text:
+            return []
+        metas = self._list_candidates(html_text, url)
+        if limit:
+            metas = metas[:limit]
+        if not metas:
+            return []
+        if progress:
+            progress(0, len(metas), f"已解析 {len(metas)} 条候选链接，开始抓取正文")
+
+        records: list[dict] = []
+        if not fetch_body:
+            for i, m in enumerate(metas, 1):
+                records.append(build_record(
+                    source_type="web", source_name=source_name_for(m["url"]),
+                    source_url=m["url"], title=m["title"], text=m["title"]))
+                if progress and i % 20 == 0:
+                    progress(i, len(metas), f"已采集 {i}/{len(metas)} 条")
+            return records
+
+        done = 0
+        with ThreadPoolExecutor(max_workers=self.threads) as pool:
+            futures = {pool.submit(self.crawl_article, m["url"]): m for m in metas}
+            for fut in as_completed(futures):
+                done += 1
+                try:
+                    rec = fut.result()
+                except Exception:
+                    rec = None
+                if rec is None:
+                    continue
+                records.append(rec)
+                if progress and (done % 5 == 0 or done == len(metas)):
                     progress(done, len(metas), f"已抓取正文 {done}/{len(metas)} 条")
         return records
 
