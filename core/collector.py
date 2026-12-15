@@ -200,17 +200,24 @@ class Collector:
 
     def crawl_news(self, pages: int = 5, limit: int | None = None,
                    fetch_body: bool = True,
-                   progress: Callable[[int, int, str], None] | None = None) -> list[dict]:
-        """采集中国新闻网滚动新闻，可限制总条数与是否抓正文。"""
+                   progress: Callable[[int, int, str], None] | None = None,
+                   skip_urls: Iterable[str] | None = None) -> list[dict]:
+        """采集中国新闻网滚动新闻，可限制总条数、是否抓正文，并跳过已入库链接。"""
+        known = set(skip_urls or ())
+        skipped = 0
         metas: list[dict] = []
         for p in range(1, pages + 1):
-            metas.extend(self._parse_news_list(p))
+            items = self._parse_news_list(p)
+            fresh = [m for m in items if m["url"] not in known]
+            skipped += len(items) - len(fresh)
+            metas.extend(fresh)
             if limit and len(metas) >= limit:
                 break
         if limit:
             metas = metas[:limit]
         if progress:
-            progress(0, max(len(metas), 1), f"已解析 {len(metas)} 条新闻链接，开始抓取正文")
+            note = f"（跳过已入库 {skipped} 条）" if skipped else ""
+            progress(0, max(len(metas), 1), f"已解析 {len(metas)} 条新闻链接{note}，开始抓取正文")
 
         records: list[dict] = []
         if not fetch_body:
@@ -284,24 +291,32 @@ class Collector:
 
     def crawl_generic_list(self, url: str, limit: int = 10,
                           fetch_body: bool = True,
-                          progress: Callable[[int, int, str], None] | None = None
+                          progress: Callable[[int, int, str], None] | None = None,
+                          skip_urls: Iterable[str] | None = None
                           ) -> list[dict]:
         """通用列表页批量采集：解析列表页候选链接，再逐篇抓正文。
 
         适用于服务端渲染的新闻列表页（新华网、央视网、澎湃、中新网等）；
         微博/抖音这类需要登录或脚本渲染的页面拿不到链接，会在界面提示改用
-        本地文件导入。
+        本地文件导入。skip_urls 为库内已有来源链接，命中则跳过不重复请求。
         """
         html_text = self.fetch(url)
         if not html_text:
             return []
-        metas = self._list_candidates(html_text, url)
-        if limit:
-            metas = metas[:limit]
+        # 候选池随上限放大（上限的 3 倍，最少 300、最多 3000），
+        # 这样调大"条数上限"时不会因候选池只有 200 个而被截断。
+        pool = max(300, min(int(limit or 60) * 3, 3000))
+        found = self._list_candidates(html_text, url, max_items=pool)
+        known = set(skip_urls or ())
+        fresh = [m for m in found if m["url"] not in known]
+        skipped = len(found) - len(fresh)
+        metas = fresh[:limit] if limit else fresh
+        if progress:
+            note = f"（跳过已入库 {skipped} 个）" if skipped else ""
+            progress(0, max(len(metas), 1),
+                     f"列表页抽到 {len(found)} 个候选{note}，本次抓取 {len(metas)} 篇正文")
         if not metas:
             return []
-        if progress:
-            progress(0, len(metas), f"已解析 {len(metas)} 条候选链接，开始抓取正文")
 
         records: list[dict] = []
         if not fetch_body:

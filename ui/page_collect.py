@@ -1,4 +1,4 @@
-"""数据采集界面：网页批量抓取、单个网页抓取、本地文件导入。"""
+"""数据采集界面：滚动新闻批量、单网页（多链接）、通用列表页批量、本地文件导入。"""
 
 from __future__ import annotations
 
@@ -13,15 +13,22 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame,
 from ui.page_home import page_header
 from ui.widgets import LogPanel, Worker
 
+# 采集方式索引（与 QComboBox / QStackedWidget 顺序一致）
+MODE_NEWS, MODE_URL, MODE_FILE, MODE_LIST = range(4)
+MODE_LABELS = ["滚动新闻批量抓取（公开网页）", "单个网页抓取",
+               "本地文件批量导入", "通用列表页批量（实验）"]
+
 # 常用来源预设：一键切模式并填好地址。只收录"静态页面可取到文章链接"的站点，
 # 微博热搜会跳转 Sina Visitor System（需登录），故意不放进来，避免采一堆空壳。
 PRESETS = [
-    ("中国新闻网 · 滚动新闻（按页批量）", {"mode": 0, "pages": 5}),
+    ("中国新闻网 · 滚动新闻（按页批量）", {"mode": MODE_NEWS, "pages": 5}),
     ("中国新闻网 · 滚动列表（通用模式）",
-     {"mode": 3, "url": "https://www.chinanews.com.cn/scroll-news/news1.html", "limit": 10}),
-    ("新华网 · 时政列表", {"mode": 3, "url": "https://www.news.cn/politics/", "limit": 10}),
-    ("央视网 · 新闻频道", {"mode": 3, "url": "https://news.cctv.com/", "limit": 3}),
-    ("澎湃新闻 · 要闻", {"mode": 3, "url": "https://www.thepaper.cn/", "limit": 8}),
+     {"mode": MODE_LIST, "url": "https://www.chinanews.com.cn/scroll-news/news1.html",
+      "limit": 10}),
+    ("新华网 · 时政列表", {"mode": MODE_LIST, "url": "https://www.news.cn/politics/",
+                     "limit": 10}),
+    ("央视网 · 新闻频道", {"mode": MODE_LIST, "url": "https://news.cctv.com/", "limit": 3}),
+    ("澎湃新闻 · 要闻", {"mode": MODE_LIST, "url": "https://www.thepaper.cn/", "limit": 8}),
 ]
 
 
@@ -39,7 +46,8 @@ class CollectPage(QWidget):
         root.setSpacing(16)
         root.addWidget(page_header(
             "数据采集",
-            "统一入口：网页链接抓取 / 列表页批量采集 / 本地文件（txt·csv·json）导入，自动标注来源与时间戳并去重",
+            "统一入口：滚动新闻批量 / 单网页 / 通用列表页批量 / 本地文件（txt·csv·json）导入，"
+            "自动标注来源与时间戳并去重",
         ))
 
         config_card = QFrame()
@@ -55,8 +63,7 @@ class CollectPage(QWidget):
         top_lay.setSpacing(12)
         top_lay.addWidget(QLabel("采集方式"))
         self.mode = QComboBox()
-        self.mode.addItems(["滚动新闻批量抓取（公开网页）", "单个网页抓取",
-                            "本地文件批量导入", "通用列表页批量（实验）"])
+        self.mode.addItems(MODE_LABELS)
         self.mode.setFixedWidth(268)
         self.mode.currentIndexChanged.connect(self._switch_mode)
         top_lay.addWidget(self.mode)
@@ -239,11 +246,14 @@ class CollectPage(QWidget):
         lay.addWidget(self.list_url, 1)
         lay.addWidget(QLabel("条数上限"))
         self.list_limit = QSpinBox()
-        self.list_limit.setRange(1, 60)
+        self.list_limit.setRange(1, 3000)
         self.list_limit.setValue(10)
         self.list_limit.setSuffix(" 篇")
-        self.list_limit.setMinimumWidth(92)
-        self.list_limit.setToolTip("本次最多抓取多少篇正文，候选链接按\"像文章\"程度排序后截取")
+        self.list_limit.setMinimumWidth(104)
+        self.list_limit.setToolTip(
+            "本次最多抓取多少篇正文（1–3000）。候选链接按“像文章”程度排序后截取，"
+            "候选池会随上限自动扩大（上限的 3 倍，最少 300 个）")
+        self.list_limit.valueChanged.connect(self._update_source_info)
         lay.addWidget(self.list_limit)
         return box
 
@@ -255,14 +265,14 @@ class CollectPage(QWidget):
         if mode is not None:
             self.mode.setCurrentIndex(mode)
         if "url" in cfg:
-            if mode == 3:
+            if mode == MODE_LIST:
                 self.list_url.setText(cfg["url"])
             else:
                 self.url.setPlainText(cfg["url"])
         if "pages" in cfg:
             self.pages.setValue(cfg["pages"])
         if "limit" in cfg:
-            target = self.list_limit if mode == 3 else self.limit
+            target = self.list_limit if mode == MODE_LIST else self.limit
             target.setValue(cfg["limit"])
         self.log.log(f"已应用常用来源：{self.preset.currentText()}")
         self._update_source_info()
@@ -283,9 +293,10 @@ class CollectPage(QWidget):
     def _update_source_info(self) -> None:
         """按当前采集方式显示来源 URL / 文件名、标注字段与去重依据。"""
         common = ("每条记录自动标注 source_url（来源地址）、crawl_time（时间戳），"
-                  "并按 标题+正文前2000字 生成 MD5 指纹去重，重复内容不入库。")
+                  "并按 标题+正文前2000字 生成 MD5 指纹去重，重复内容不入库；"
+                  "采集前自动比对库内 source_url，已在库的链接直接跳过（增量，省请求）。")
         index = self.mode.currentIndex()
-        if index == 0:
+        if index == MODE_NEWS:
             text = (
                 "<b>来源站点：</b>中国新闻网 · 滚动新闻（公开网页）<br>"
                 "<b>入口地址：</b>https://www.chinanews.com.cn/scroll-news/news1.html "
@@ -294,7 +305,7 @@ class CollectPage(QWidget):
                 "失败重试 3 次；不采集登录态内容、不规避访问控制，仅用于课程演示。<br>"
                 f"<b>标注与去重：</b>{common}"
             )
-        elif index == 1:
+        elif index == MODE_URL:
             urls = self._urls()
             self.url_hint.setText(f"已识别 {len(urls)} 个链接")
             first = urls[0] if urls else "（尚未填写）"
@@ -310,13 +321,15 @@ class CollectPage(QWidget):
                 "通常只能取到标题，建议改用新闻正文页或本地文件导入。<br>"
                 f"<b>标注与去重：</b>{common}"
             )
-        elif index == 3:
+        elif index == MODE_LIST:
             url = self.list_url.text().strip() or "（尚未填写）"
+            pool = max(300, min(self.list_limit.value() * 3, 3000))
             text = (
                 f"<b>列表页地址：</b>{url}<br>"
                 "<b>抽取方式：</b>通用启发式——取标题 8–60 字、同站、带日期或 article 特征的链接，"
                 "排除导航/登录/下载类锚文本，按“像文章”程度排序后截取前 "
-                f"{self.list_limit.value()} 篇，逐篇抓正文并二次剔除空正文。<br>"
+                f"{self.list_limit.value()} 篇（上限 1–3000，候选池自动放宽到 {pool} 个），"
+                "逐篇抓正文并二次剔除空正文、跳过库内已有链接。<br>"
                 "<b>适用范围：</b>服务端渲染的新闻列表页（新华网、央视网、澎湃、中新网实测可取）；"
                 "微博热搜会跳转 Sina Visitor System（需登录）、抖音/小红书靠脚本渲染，"
                 "均拿不到文章链接，请把正文另存为 txt/csv 后走本地导入。<br>"
@@ -350,28 +363,32 @@ class CollectPage(QWidget):
         if self.worker and self.worker.isRunning():
             return
         mode = self.mode.currentIndex()
-        if mode == 1 and not self._urls():
+        if mode == MODE_URL and not self._urls():
             self.status.setText("请先填写网页链接（每行一个，需以 http/https 开头）")
             return
-        if mode == 2 and not self.file_path.text().strip():
+        if mode == MODE_FILE and not self.file_path.text().strip():
             self.status.setText("请先选择文件")
             return
-        if mode == 3 and not self.list_url.text().strip():
+        if mode == MODE_LIST and not self.list_url.text().strip():
             self.status.setText("请先填写列表页地址（需以 http/https 开头）")
             return
+
+        self._title_only = 0
+        self._skipped_urls = 0
+        self._hint_logged = False
 
         self.btn_start.setEnabled(False)
         self.progress.setValue(0)
         self.status.setText("采集中…")
         self.log.log(f"开始{self.mode.currentText()}")
-        if mode == 0:
+        if mode == MODE_NEWS:
             source = "中国新闻网滚动新闻（公开网页）"
-        elif mode == 1:
+        elif mode == MODE_URL:
             urls = self._urls()
             cap = self.url_limit.value() or len(urls)
             source = f"网页 {urls[0]}" + (f" 等 {len(urls)} 个链接（本次最多 {cap} 篇）"
                                           if len(urls) > 1 else "")
-        elif mode == 3:
+        elif mode == MODE_LIST:
             source = (f"列表页 {self.list_url.text().strip()}"
                       f"（最多 {self.list_limit.value()} 篇）")
         else:
@@ -391,37 +408,44 @@ class CollectPage(QWidget):
             pct = int(done / total * 100) if total else 0
             report(pct, msg)
 
-        self._title_only = 0
-        if mode == 0:
+        known = self._known_urls()
+        if mode == MODE_NEWS:
             recs = self.ctx.collector.crawl_news(
                 pages=self.pages.value(),
                 limit=self.limit.value() or None,
                 fetch_body=self.fetch_body.isChecked(),
                 progress=on_progress,
+                skip_urls=known,
             )
-        elif mode == 1:
+        elif mode == MODE_URL:
             urls = self._urls()
+            fresh = [u for u in urls if u not in known]
+            self._skipped_urls = len(urls) - len(fresh)
             cap = self.url_limit.value()
             if cap:
-                urls = urls[:cap]
+                fresh = fresh[:cap]
             recs = []
-            total = len(urls)
-            for i, u in enumerate(urls, 1):
+            total = len(fresh)
+            if self._skipped_urls:
+                on_progress(0, max(total, 1),
+                            f"跳过库内已有链接 {self._skipped_urls} 个，剩余 {total} 篇待抓取")
+            for i, u in enumerate(fresh, 1):
                 rec = self.ctx.collector.crawl_url(u)
                 if rec:
                     recs.append(rec)
                 on_progress(i, total, f"已抓取 {i}/{total} 篇")
-        elif mode == 3:
+        elif mode == MODE_LIST:
             recs = self.ctx.collector.crawl_generic_list(
                 self.list_url.text().strip(),
                 limit=self.list_limit.value(),
                 progress=on_progress,
+                skip_urls=known,
             )
         else:
             recs = self.ctx.collector.import_file(self.file_path.text().strip(),
                                                  progress=on_progress)
 
-        if mode in (1, 3):
+        if mode in (MODE_URL, MODE_LIST):
             # 供 _on_done 提示用：正文与标题相同说明页面没抽到正文（多为 JS 渲染）
             self._title_only = sum(
                 1 for r in recs
@@ -433,17 +457,30 @@ class CollectPage(QWidget):
         inserted = self.ctx.db.insert_records(recs)
         return len(recs), inserted
 
+    def _known_urls(self) -> set[str]:
+        """库内已有来源链接；读取失败不影响采集（退化为纯指纹去重）。"""
+        try:
+            return self.ctx.db.source_urls()
+        except Exception:
+            return set()
+
     def _on_progress(self, pct: int, msg: str) -> None:
         self.progress.setValue(max(0, min(100, pct)))
         if msg:
             self.status.setText(msg)
+            # 首条汇总消息（解析/候选/跳过数）写进日志，进度条上的短消息不刷屏
+            if not self._hint_logged and ("已解析" in msg or "候选" in msg or "跳过" in msg):
+                self.log.log(msg)
+                self._hint_logged = True
 
     def _on_done(self, result) -> None:
         crawled, inserted = result
         self.progress.setValue(100)
         self.btn_start.setEnabled(True)
         self.log.log(f"采集完成：获取 {crawled} 条，去重后新增 {inserted} 条")
-        if self.mode.currentIndex() in (1, 3) and self._title_only:
+        if self._skipped_urls:
+            self.log.log(f"增量跳过：{self._skipped_urls} 个链接已在库（按来源 URL）")
+        if self.mode.currentIndex() in (MODE_URL, MODE_LIST) and self._title_only:
             self.log.log(
                 f"提示：其中 {self._title_only} 条只取到标题、正文为空——"
                 "该页面可能由脚本动态渲染（如微博、抖音），"

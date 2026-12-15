@@ -256,6 +256,13 @@ class Database:
             "SELECT * FROM records WHERE analyzed=0 ORDER BY id LIMIT " + str(int(limit))
         )
 
+    def source_urls(self) -> set[str]:
+        """库内已有来源链接集合：采集时据此跳过已入库地址（增量、省请求）。"""
+        rows = self._select(
+            "SELECT source_url FROM records WHERE source_url IS NOT NULL AND source_url<>''"
+        )
+        return {r["source_url"] for r in rows if r.get("source_url")}
+
     def query(self, keyword: str = "", level: str = "", category: str = "",
               limit: int = 500) -> list[dict]:
         where, params = [], []
