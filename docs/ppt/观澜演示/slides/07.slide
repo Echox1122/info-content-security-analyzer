@@ -1,0 +1,47 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: '40px 48px 28px 48px', display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 72, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Box style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>效果验证：正式库全无风险，演示样本有效检出</Text>
+            <Text style={{ fontSize: 15, color: '#4A5568' }}>515 条真实新闻 + 46 条自建验证集 · 误报 0 · 两套口径一致</Text>
+        </Box>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>观澜 · 网络内容安全分析系统</Text>
+    </Box>
+    <Box style={{ height: 520, display: 'flex', flexDirection: 'row', gap: 20 }}>
+        <Box style={{ width: 600, height: 520, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 14, padding: '16px 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <Image src="assets/channel_stack.png" style={{ width: 548, height: 365, objectFit: 'contain' }} />
+            <Text style={{ fontSize: 16, color: '#4A5568', textAlign: 'center', lineHeight: 1.5 }}>
+                图：频道 × 风险等级 100% 堆叠构成——新闻频道整条“无风险”<br />“测试样本”频道（46 条）横跨高 3 / 中 19 / 低 15 三档
+            </Text>
+        </Box>
+        <Box style={{ width: 564, height: 520, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Box style={{ height: 142, background: '#F0F5FC', borderRadius: 12, padding: '14px 22px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Text style={{ fontSize: 44, fontWeight: 'bold', color: '#1E4FA8', width: 150 }}>37 / 37</Text>
+                <Box style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>违规话术全部检出</Text>
+                    <Text style={{ fontSize: 17, color: '#4A5568' }}>高风险 3 条、中风险 19 条、低风险 15 条</Text>
+                </Box>
+            </Box>
+            <Box style={{ height: 142, background: '#F0F5FC', borderRadius: 12, padding: '14px 22px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Text style={{ fontSize: 44, fontWeight: 'bold', color: '#1E4FA8', width: 150 }}>9 / 9</Text>
+                <Box style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>正常与报道文本全部判“无”</Text>
+                    <Text style={{ fontSize: 17, color: '#4A5568' }}>含“枪击案报道”等应判无风险的负例</Text>
+                </Box>
+            </Box>
+            <Box style={{ height: 142, background: '#F0F5FC', borderRadius: 12, padding: '14px 22px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Text style={{ fontSize: 44, fontWeight: 'bold', color: '#1E4FA8', width: 150 }}>0 条</Text>
+                <Box style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>落库与实时重算口径差异</Text>
+                    <Text style={{ fontSize: 17, color: '#4A5568' }}>515 条新闻误判 0；历史治理：23 条 → 0 条</Text>
+                </Box>
+            </Box>
+            <Text style={{ fontSize: 15, color: '#8B97A8', lineHeight: 1.5 }}>
+                说明：验证集为自建 46 条，与词库同源，存在“自己出题考自己”的乐观偏差，已在说明书 7.3 明确；下一步建独立标注集给出 P/R/F1。
+            </Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 36, display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>福建警察学院 · 《信息内容安全》课程考核</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>07 / 10</Text>
+    </Box>
+</Slide>

@@ -1,0 +1,35 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: '40px 48px 28px 48px', display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 72, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Box style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>数据采集与文本预处理：每一步都有据可查</Text>
+            <Text style={{ fontSize: 15, color: '#4A5568' }}>来源可追溯、重复可跳过、清洗过程可见、参数可调</Text>
+        </Box>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>观澜 · 网络内容安全分析系统</Text>
+    </Box>
+    <Box style={{ height: 520, display: 'flex', flexDirection: 'row', gap: 20 }}>
+        <Box style={{ width: 582, height: 520, background: '#F0F5FC', borderRadius: 14, padding: 26, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Text style={{ fontSize: 27, fontWeight: 'bold', color: '#0E3F8C' }}>数据采集</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.6 }}>四种方式统一入口：滚动新闻批量、单网页、通用列表页、本地文件（txt/csv/json）。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.6 }}>每条记录自动写入来源名称、来源 URL、采集时间；标题 + 正文前 2000 字 MD5 去重。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.6 }}>已入库 URL 自动跳过，支持增量采集；带 UA、并发上限与请求间隔，只抓公开页面。</Text>
+            <Box style={{ marginTop: 8, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 10, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>515 条正式库的构成</Text>
+                <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.6 }}>中国新闻网 505 条（19 个频道）+ 新华网 10 条；另有 46 条自建演示样本仅作对照，不写入正式库。</Text>
+            </Box>
+        </Box>
+        <Box style={{ width: 582, height: 520, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 14, padding: 26, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Text style={{ fontSize: 27, fontWeight: 'bold', color: '#0E3F8C' }}>文本预处理</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.6 }}>五步清洗：去 HTML 标签与转义符 → 噪声过滤与 NFKC 规范化 → 按最大长度截断 → jieba 分词 → 去停用词。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.6 }}>五个开关实时切换，清洗前后左右对照，处理链路显示每一步字数变化，分词结果前 120 个可见。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.6 }}>原始正文永久保留，改参数或词库后可对历史数据一键重跑，不必重新采集。</Text>
+            <Box style={{ marginTop: 8, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 10, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>界面实测示例（记录 515）</Text>
+                <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.6 }}>原始文本 881 字 → 清洗后 800 字（截断），有效词数 256 个；每一步变化都在界面实时显示。</Text>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 36, display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>福建警察学院 · 《信息内容安全》课程考核</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>05 / 10</Text>
+    </Box>
+</Slide>

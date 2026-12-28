@@ -1,0 +1,33 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: '40px 48px 28px 48px', display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 72, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Box style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>分析研判：可解释的规则引擎与误报治理</Text>
+            <Text style={{ fontSize: 15, color: '#4A5568' }}>7 类 174 词 + 5 类正则 + 加权评分 + 变体归一化 + 语境豁免</Text>
+        </Box>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>观澜 · 网络内容安全分析系统</Text>
+    </Box>
+    <Box style={{ height: 434, display: 'flex', flexDirection: 'row', gap: 20 }}>
+        <Box style={{ width: 582, height: 434, background: '#F0F5FC', borderRadius: 14, padding: 26, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#0E3F8C' }}>四步得出等级与依据</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.65 }}>① 词库命中：暴力恐怖 8、色情低俗 / 赌博诈骗 / 非法交易 7、个人信息 6、辱骂攻击 4、广告营销 3，同类最多计 3 词。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.65 }}>② 正则加分：身份证号、银行卡号、手机号、社交账号、外链五类强特征。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.65 }}>③ 百分制映射：原始分按 30 分基准线性映射到 100。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.65 }}>④ 分级：≥60 高 / 30–59 中 / 8–29 低 / 低于 8 无；同时输出命中词与逐条判定理由。</Text>
+        </Box>
+        <Box style={{ width: 582, height: 434, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 14, padding: 26, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#0E3F8C' }}>误报治理：新闻误判 23 条 → 0 条</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.65 }}>· 报道与司法语境豁免：客观报道中的“枪击、诈骗、判处”等词不再计风险。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.65 }}>· 上下文白名单 + 否定语境：识别“不是诈骗”“远离赌博”等表述。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.65 }}>· 变体归一化：30 条映射覆盖谐音、繁体、分隔符与拼音缩写。</Text>
+            <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.65 }}>· 跨词误配过滤：分词切碎导致的假命中按边界剔除。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 62, background: '#0E3F8C', borderRadius: 10, padding: '0px 24px', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#FFFFFF' }}>规则可解释、可回归：词库外置，改完一键重判全库并自动备份</Text>
+        <Text style={{ fontSize: 19, color: '#DCE7F7' }}>精准率优先</Text>
+    </Box>
+    <Box style={{ height: 36, display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>福建警察学院 · 《信息内容安全》课程考核</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>06 / 10</Text>
+    </Box>
+</Slide>

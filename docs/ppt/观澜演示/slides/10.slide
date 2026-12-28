@@ -1,0 +1,29 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, display: 'flex', flexDirection: 'column', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 14, background: '#1E4FA8' }} />
+    <Box style={{ height: 640, padding: '0px 88px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 18 }}>
+        <Text style={{ fontSize: 64, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.25 }}>感谢聆听 · 敬请指正</Text>
+        <Box style={{ width: 96, height: 6, background: '#1E4FA8', borderRadius: 3 }} />
+        <Text style={{ fontSize: 26, color: '#4A5568' }}>观澜·网络内容安全分析系统</Text>
+        <Text style={{ fontSize: 20, color: '#6B7787', letterSpacing: 1 }}>
+            本机演示地址：http://127.0.0.1:8000　｜　桌面版：启动.bat
+        </Text>
+        <Box style={{ display: 'flex', flexDirection: 'row', gap: 14, marginTop: 10 }}>
+            <Box style={{ padding: '8px 18px', background: '#E8EFF8', borderRadius: 18 }}>
+                <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>源码与运行指引</Text>
+            </Box>
+            <Box style={{ padding: '8px 18px', background: '#E8EFF8', borderRadius: 18 }}>
+                <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>系统说明书</Text>
+            </Box>
+            <Box style={{ padding: '8px 18px', background: '#E8EFF8', borderRadius: 18 }}>
+                <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>AI 协作记录</Text>
+            </Box>
+            <Box style={{ padding: '8px 18px', background: '#E8EFF8', borderRadius: 18 }}>
+                <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>515 条 CSV</Text>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 66, background: '#F0F5FC', padding: '0px 88px', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 18, color: '#1E4FA8', fontWeight: 'bold' }}>福建警察学院 · 《信息内容安全》课程考核</Text>
+        <Text style={{ fontSize: 18, color: '#4A5568' }}>2026 年 12 月</Text>
+    </Box>
+</Slide>

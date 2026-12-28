@@ -1,0 +1,65 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: '40px 48px 28px 48px', display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 72, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Box style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>汇报纲要</Text>
+            <Text style={{ fontSize: 15, color: '#4A5568' }}>五分钟演示 · 从工程实现到方法反思</Text>
+        </Box>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>观澜 · 网络内容安全分析系统</Text>
+    </Box>
+    <Box style={{ height: 520, display: 'flex', flexDirection: 'row', gap: 24 }}>
+        <Box style={{ width: 360, height: 520, background: '#0E3F8C', borderRadius: 14, padding: 30, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <Box style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.35 }}>一条链路<br />两种形态</Text>
+                <Box style={{ width: 56, height: 5, background: '#FFFFFF', borderRadius: 2 }} />
+                <Text style={{ fontSize: 19, color: '#DCE7F7', lineHeight: 1.7 }}>
+                    采集 → 预处理 → 规则研判 → 可视化 → 存储导出，全程可点击、可解释、断网可演示。
+                </Text>
+            </Box>
+            <Box style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <Text style={{ fontSize: 17, color: '#FFFFFF', fontWeight: 'bold' }}>515 条结构化记录</Text>
+                <Text style={{ fontSize: 15, color: '#B9CCE8' }}>PySide6 桌面端 + Flask 本机网页版</Text>
+            </Box>
+        </Box>
+        <Box style={{ width: 800, height: 520, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Box style={{ height: 92, background: '#F0F5FC', borderRadius: 10, padding: '0px 22px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#1E4FA8', width: 56 }}>01</Text>
+                <Box style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>背景与目标</Text>
+                    <Text style={{ fontSize: 17, color: '#4A5568' }}>课程考核七项指标、三条自设目标与数据规模</Text>
+                </Box>
+            </Box>
+            <Box style={{ height: 92, background: '#F0F5FC', borderRadius: 10, padding: '0px 22px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#1E4FA8', width: 56 }}>02</Text>
+                <Box style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>架构与双形态</Text>
+                    <Text style={{ fontSize: 17, color: '#4A5568' }}>界面层 / 业务层 / 数据层分层，一库两端</Text>
+                </Box>
+            </Box>
+            <Box style={{ height: 92, background: '#F0F5FC', borderRadius: 10, padding: '0px 22px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#1E4FA8', width: 56 }}>03</Text>
+                <Box style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>全链路演示</Text>
+                    <Text style={{ fontSize: 17, color: '#4A5568' }}>采集、预处理、分析研判、可视化与导出</Text>
+                </Box>
+            </Box>
+            <Box style={{ height: 92, background: '#F0F5FC', borderRadius: 10, padding: '0px 22px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#1E4FA8', width: 56 }}>04</Text>
+                <Box style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>数据与验证</Text>
+                    <Text style={{ fontSize: 17, color: '#4A5568' }}>515 条真实新闻、46 条自建验证集与误报治理</Text>
+                </Box>
+            </Box>
+            <Box style={{ height: 92, background: '#F0F5FC', borderRadius: 10, padding: '0px 22px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+                <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#1E4FA8', width: 56 }}>05</Text>
+                <Box style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>局限与改进</Text>
+                    <Text style={{ fontSize: 17, color: '#4A5568' }}>规则法的边界、验证集偏差与下一步计划</Text>
+                </Box>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 36, display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>福建警察学院 · 《信息内容安全》课程考核</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>02 / 10</Text>
+    </Box>
+</Slide>

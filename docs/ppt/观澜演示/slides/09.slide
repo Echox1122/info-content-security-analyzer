@@ -1,0 +1,43 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: '40px 48px 28px 48px', display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 72, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Box style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>局限反思与改进方向</Text>
+            <Text style={{ fontSize: 15, color: '#4A5568' }}>知道方法边界在哪里，比多做一个功能更重要</Text>
+        </Box>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>观澜 · 网络内容安全分析系统</Text>
+    </Box>
+    <Box style={{ height: 520, display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 18 }}>
+        <Box style={{ width: 583, height: 251, background: '#F0F5FC', borderRadius: 12, padding: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C' }}>01 规则法无语义理解</Text>
+            <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.6 }}>
+                只能识别显式词与正则特征；反讽、隐喻、拼接式表达识别不到，谐音与拆字依赖映射表覆盖。
+            </Text>
+            <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>改进：规则 + 本地小模型双通道，冲突转人工复核</Text>
+        </Box>
+        <Box style={{ width: 583, height: 251, background: '#F0F5FC', borderRadius: 12, padding: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C' }}>02 验证集同源，指标乐观</Text>
+            <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.6 }}>
+                46 条验证集为自建，与词库同源，37/37 检出不等于真实场景准确率；尚未计算独立 P/R/F1。
+            </Text>
+            <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>改进：建独立标注集，输出混淆矩阵与版本化评测</Text>
+        </Box>
+        <Box style={{ width: 583, height: 251, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C' }}>03 情感分析适配有限</Text>
+            <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.6 }}>
+                snownlp 训练语料偏评论体，对新闻文体适配一般，只作辅助参考，不参与风险分与等级判定。
+            </Text>
+            <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>改进：换用领域情感词典或标注后微调小模型</Text>
+        </Box>
+        <Box style={{ width: 583, height: 251, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C' }}>04 MySQL 分支未实测</Text>
+            <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.6 }}>
+                本次演示与提交以 SQLite 实测为准；MySQL 代码已就绪（连接串、占位符、建表三处差异），环境未预置。
+            </Text>
+            <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>改进：补 MySQL 冒烟测试与 CI 自动化回归</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 36, display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#8B97A8' }}>福建警察学院 · 《信息内容安全》课程考核</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>09 / 10</Text>
+    </Box>
+</Slide>

@@ -18,6 +18,12 @@ build/
 dist/
 *.spec
 
+# 文档/PPT 渲染中间产物（可由 md/slide 源重新生成）
+docs/_render/
+docs/ppt/*/.cache/
+docs/ppt/*/.slidep/
+docs/ppt/*/write-progress.jsonl
+
 # 编辑器
 .idea/
 .vscode/

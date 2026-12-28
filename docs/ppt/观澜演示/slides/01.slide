@@ -1,0 +1,36 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, display: 'flex', flexDirection: 'column', fontFamily: 'Microsoft YaHei', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 14, background: '#1E4FA8' }} />
+    <Box style={{ height: 640, padding: '0px 88px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
+        <Text style={{ fontSize: 16, color: '#1E4FA8', fontWeight: 'bold', letterSpacing: 3 }}>
+            《信息内容安全》课程考核 · 项目演示
+        </Text>
+        <Box style={{ width: 96, height: 6, background: '#1E4FA8', borderRadius: 3 }} />
+        <Text style={{ fontSize: 72, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.2 }}>
+            观澜·网络内容安全分析系统
+        </Text>
+        <Text style={{ fontSize: 22, color: '#6B7787', letterSpacing: 2 }}>
+            GUANLAN · WEB CONTENT SECURITY ANALYZER
+        </Text>
+        <Text style={{ fontSize: 26, color: '#4A5568', lineHeight: 1.6 }}>
+            从采集、预处理、规则研判到可视化与存储导出的全链路分析工作台
+        </Text>
+        <Box style={{ display: 'flex', flexDirection: 'row', gap: 14, marginTop: 12 }}>
+            <Box style={{ padding: '8px 18px', background: '#E8EFF8', borderRadius: 18 }}>
+                <Text style={{ fontSize: 18, color: '#1E4FA8', fontWeight: 'bold' }}>515 条新闻数据</Text>
+            </Box>
+            <Box style={{ padding: '8px 18px', background: '#E8EFF8', borderRadius: 18 }}>
+                <Text style={{ fontSize: 18, color: '#1E4FA8', fontWeight: 'bold' }}>20 列规范 CSV</Text>
+            </Box>
+            <Box style={{ padding: '8px 18px', background: '#E8EFF8', borderRadius: 18 }}>
+                <Text style={{ fontSize: 18, color: '#1E4FA8', fontWeight: 'bold' }}>7 类 174 词规则库</Text>
+            </Box>
+            <Box style={{ padding: '8px 18px', background: '#E8EFF8', borderRadius: 18 }}>
+                <Text style={{ fontSize: 18, color: '#1E4FA8', fontWeight: 'bold' }}>桌面端 + 网页版</Text>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 66, background: '#F0F5FC', padding: '0px 88px', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 18, color: '#1E4FA8', fontWeight: 'bold' }}>福建警察学院 · 2025 级信息专业</Text>
+        <Text style={{ fontSize: 18, color: '#4A5568' }}>2026 年 12 月</Text>
+    </Box>
+</Slide>
